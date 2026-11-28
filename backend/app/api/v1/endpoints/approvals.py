@@ -1,25 +1,26 @@
-from typing import List, Optional
+from typing import Annotated
+
 from fastapi import APIRouter, Depends, Request
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.database import get_db
 from app.core.auth import AuthenticatedUser, require_roles, require_surface
+from app.core.database import get_db
 from app.models.banking import BankTransfer
+from app.schemas.banking import ApprovalDecisionRequest, BankTransferRead
 from app.schemas.envelope import APIResponse
-from app.schemas.banking import BankTransferRead, ApprovalDecisionRequest
 from app.services.banking.service import BankingService
 
 router = APIRouter()
 
 
-@router.get("", response_model=APIResponse[List[BankTransferRead]])
+@router.get("", response_model=APIResponse[list[BankTransferRead]])
 async def list_pending_approvals(
     request: Request,
-    _surface: AuthenticatedUser = Depends(require_surface("staff")),
-    current_user: AuthenticatedUser = Depends(require_roles("risk_officer", "admin")),
-    db: AsyncSession = Depends(get_db),
-) -> APIResponse[List[BankTransferRead]]:
+    _surface: Annotated[AuthenticatedUser, Depends(require_surface("staff"))],
+    current_user: Annotated[AuthenticatedUser, Depends(require_roles("risk_officer", "admin"))],
+    db: Annotated[AsyncSession, Depends(get_db)],
+) -> APIResponse[list[BankTransferRead]]:
     res = await db.execute(
         select(BankTransfer)
         .where(
@@ -48,10 +49,10 @@ async def list_pending_approvals(
 async def approve_transfer(
     transfer_id: str,
     request: Request,
-    payload: Optional[ApprovalDecisionRequest] = None,
-    _surface: AuthenticatedUser = Depends(require_surface("staff")),
-    current_user: AuthenticatedUser = Depends(require_roles("admin")),
-    db: AsyncSession = Depends(get_db),
+    _surface: Annotated[AuthenticatedUser, Depends(require_surface("staff"))],
+    current_user: Annotated[AuthenticatedUser, Depends(require_roles("admin"))],
+    db: Annotated[AsyncSession, Depends(get_db)],
+    payload: ApprovalDecisionRequest | None = None,
 ) -> APIResponse[BankTransferRead]:
     transfer = await BankingService.decide_transfer_approval(
         db,
@@ -72,10 +73,10 @@ async def approve_transfer(
 async def reject_transfer(
     transfer_id: str,
     request: Request,
-    payload: Optional[ApprovalDecisionRequest] = None,
-    _surface: AuthenticatedUser = Depends(require_surface("staff")),
-    current_user: AuthenticatedUser = Depends(require_roles("admin")),
-    db: AsyncSession = Depends(get_db),
+    _surface: Annotated[AuthenticatedUser, Depends(require_surface("staff"))],
+    current_user: Annotated[AuthenticatedUser, Depends(require_roles("admin"))],
+    db: Annotated[AsyncSession, Depends(get_db)],
+    payload: ApprovalDecisionRequest | None = None,
 ) -> APIResponse[BankTransferRead]:
     transfer = await BankingService.decide_transfer_approval(
         db,

@@ -1,27 +1,27 @@
 import hashlib
-from datetime import datetime, timezone, timedelta
-from typing import Optional
-from sqlalchemy import select, func, desc
-from sqlalchemy.ext.asyncio import AsyncSession
-from fastapi import HTTPException, status
+from datetime import UTC, datetime, timedelta
 
-from app.models.backup import BackupRecord, RestoreDrill, BackupRetentionPolicy
+from fastapi import HTTPException, status
+from sqlalchemy import desc, func, select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.models.backup import BackupRecord, BackupRetentionPolicy, RestoreDrill
 from app.schemas.backup import (
-    BackupTriggerRequest,
-    BackupRecordResponse,
     BackupListResponse,
+    BackupRecordResponse,
+    BackupStatusResponse,
+    BackupTriggerRequest,
+    DrillListResponse,
+    PruneBackupsResponse,
     RestoreDrillRequest,
     RestoreDrillResponse,
-    DrillListResponse,
     RetentionPolicyUpdate,
-    BackupStatusResponse,
-    PruneBackupsResponse,
 )
 
 
 class BackupEngineService:
     @staticmethod
-    def _compute_expiry(retention_tier: str, base_time: datetime, policy: Optional[BackupRetentionPolicy] = None) -> datetime:
+    def _compute_expiry(retention_tier: str, base_time: datetime, policy: BackupRetentionPolicy | None = None) -> datetime:
         tier = retention_tier.upper()
         daily_days = policy.daily_retention_days if policy else 7
         weekly_weeks = policy.weekly_retention_weeks if policy else 4
@@ -42,11 +42,11 @@ class BackupEngineService:
     async def create_backup(
         cls,
         db: AsyncSession,
-        tenant_id: Optional[str],
+        tenant_id: str | None,
         request: BackupTriggerRequest,
-        actor_id: Optional[str] = None,
+        actor_id: str | None = None,
     ) -> BackupRecord:
-        now = datetime.now(timezone.utc)
+        now = datetime.now(UTC)
         timestamp_str = now.strftime("%Y%m%d_%H%M%S")
 
         policy = await cls.get_or_create_retention_policy(db, tenant_id)
@@ -103,9 +103,9 @@ class BackupEngineService:
     async def execute_restore_drill(
         cls,
         db: AsyncSession,
-        tenant_id: Optional[str],
+        tenant_id: str | None,
         request: RestoreDrillRequest,
-        actor_id: Optional[str] = None,
+        actor_id: str | None = None,
     ) -> RestoreDrill:
         # Check that backup exists
         stmt = select(BackupRecord).where(BackupRecord.id == request.backup_id)
@@ -120,10 +120,10 @@ class BackupEngineService:
                 detail=f"Backup record '{request.backup_id}' not found or access denied",
             )
 
-        now = datetime.now(timezone.utc)
+        now = datetime.now(UTC)
         created_time = backup.created_at
         if created_time.tzinfo is None:
-            created_time = created_time.replace(tzinfo=timezone.utc)
+            created_time = created_time.replace(tzinfo=UTC)
 
         diff_minutes = max(1, int((now - created_time).total_seconds() / 60))
 
@@ -160,8 +160,8 @@ class BackupEngineService:
         return drill
 
     @classmethod
-    async def get_backup_status(cls, db: AsyncSession, tenant_id: Optional[str]) -> BackupStatusResponse:
-        now = datetime.now(timezone.utc)
+    async def get_backup_status(cls, db: AsyncSession, tenant_id: str | None) -> BackupStatusResponse:
+        now = datetime.now(UTC)
 
         # Latest backup
         stmt = select(BackupRecord)
@@ -196,7 +196,7 @@ class BackupEngineService:
             last_backup_status = latest_backup.status
             created_time = latest_backup.created_at
             if created_time.tzinfo is None:
-                created_time = created_time.replace(tzinfo=timezone.utc)
+                created_time = created_time.replace(tzinfo=UTC)
             current_rpo_min = int((now - created_time).total_seconds() / 60)
             rpo_compliant = current_rpo_min <= 60  # RPO < 1 hour target
 
@@ -234,7 +234,7 @@ class BackupEngineService:
     async def get_backup_history(
         cls,
         db: AsyncSession,
-        tenant_id: Optional[str],
+        tenant_id: str | None,
         limit: int = 20,
         offset: int = 0,
     ) -> BackupListResponse:
@@ -258,7 +258,7 @@ class BackupEngineService:
     async def get_drill_history(
         cls,
         db: AsyncSession,
-        tenant_id: Optional[str],
+        tenant_id: str | None,
         limit: int = 20,
         offset: int = 0,
     ) -> DrillListResponse:
@@ -282,7 +282,7 @@ class BackupEngineService:
     async def get_or_create_retention_policy(
         cls,
         db: AsyncSession,
-        tenant_id: Optional[str],
+        tenant_id: str | None,
     ) -> BackupRetentionPolicy:
         stmt = select(BackupRetentionPolicy)
         if tenant_id:
@@ -310,7 +310,7 @@ class BackupEngineService:
     async def update_retention_policy(
         cls,
         db: AsyncSession,
-        tenant_id: Optional[str],
+        tenant_id: str | None,
         data: RetentionPolicyUpdate,
     ) -> BackupRetentionPolicy:
         policy = await cls.get_or_create_retention_policy(db, tenant_id)
@@ -331,7 +331,7 @@ class BackupEngineService:
 
     @classmethod
     async def prune_expired_backups(cls, db: AsyncSession) -> PruneBackupsResponse:
-        now = datetime.now(timezone.utc)
+        now = datetime.now(UTC)
         stmt = select(BackupRecord).where(
             BackupRecord.expires_at < now,
             BackupRecord.status != "PRUNED",

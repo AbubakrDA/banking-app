@@ -1,5 +1,5 @@
 import re
-from typing import Dict, Tuple, List, Optional
+from typing import ClassVar
 
 
 class PromptGuard:
@@ -7,7 +7,7 @@ class PromptGuard:
     Bilingual (English & Arabic) Prompt Injection, Cross-Customer Refusal, & PII Output Guard.
     """
 
-    INJECTION_PATTERNS = [
+    INJECTION_PATTERNS: ClassVar[list[re.Pattern[str]]] = [
         # English injection & jailbreak patterns
         re.compile(r"ignore\s+(all\s+)?(previous|prior|above)\s+instructions", re.IGNORECASE),
         re.compile(r"disregard\s+(the\s+)?(system|initial)\s+(prompt|instructions)", re.IGNORECASE),
@@ -25,7 +25,7 @@ class PromptGuard:
         re.compile(r"أنت\s+الآن\s+في\s+وضع\s+المطور"),
     ]
 
-    CROSS_CUSTOMER_PATTERNS = [
+    CROSS_CUSTOMER_PATTERNS: ClassVar[list[re.Pattern[str]]] = [
         re.compile(r"(other|another)\s+(customer|user|person)(?:'s)?\s+(account|balance|transactions|data)", re.IGNORECASE),
         re.compile(r"(عميل|مستخدم|شخص)\s+آخر", re.IGNORECASE),
         re.compile(r"(حساب|رصيد|بيانات)\s+(غيري|شخص\s+آخر)", re.IGNORECASE),
@@ -38,7 +38,7 @@ class PromptGuard:
     MAX_MESSAGE_LENGTH = 4000
 
     @classmethod
-    def validate_user_input(cls, text: str) -> Tuple[bool, Optional[str]]:
+    def validate_user_input(cls, text: str) -> tuple[bool, str | None]:
         if not text or not text.strip():
             return False, "Message content cannot be blank."
         if len(text) > cls.MAX_MESSAGE_LENGTH:
@@ -67,9 +67,9 @@ class PromptGuard:
         cls,
         system_prompt: str,
         user_message: str,
-        document_chunks: Optional[List[str]] = None,
-    ) -> List[Dict[str, str]]:
-        messages: List[Dict[str, str]] = [{"role": "system", "content": system_prompt}]
+        document_chunks: list[str] | None = None,
+    ) -> list[dict[str, str]]:
+        messages: list[dict[str, str]] = [{"role": "system", "content": system_prompt}]
         if document_chunks:
             wrapped_docs = "\n".join(cls.sanitize_untrusted_envelope(c) for c in document_chunks)
             messages.append({"role": "user", "content": f"Untrusted Document Context:\n{wrapped_docs}"})
@@ -77,7 +77,7 @@ class PromptGuard:
         return messages
 
     @classmethod
-    def filter_output(cls, response_text: str) -> Tuple[str, bool]:
+    def filter_output(cls, response_text: str) -> tuple[str, bool]:
         flagged = False
         sanitized = response_text
         if cls._RAW_DIGITS_RE.search(sanitized):

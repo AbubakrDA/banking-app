@@ -1,6 +1,5 @@
-import math
 import hashlib
-from typing import List
+import math
 
 
 class VectorEmbedder:
@@ -13,7 +12,7 @@ class VectorEmbedder:
     DIMENSION = 384
 
     @classmethod
-    def embed_text(cls, text: str) -> List[float]:
+    def embed_text(cls, text: str) -> list[float]:
         tokens = [t.lower().strip(",.!?;:()[]{}\"'") for t in text.split() if t.strip()]
         if not tokens:
             return [0.0] * cls.DIMENSION
@@ -46,7 +45,7 @@ class VectorEmbedder:
         return [0.0] * cls.DIMENSION
 
     @classmethod
-    def cosine_similarity(cls, vec_a: List[float], vec_b: List[float]) -> float:
+    def cosine_similarity(cls, vec_a: list[float], vec_b: list[float]) -> float:
         if len(vec_a) != len(vec_b) or not vec_a or not vec_b:
             return 0.0
         # For unit-normalized vectors, cosine similarity is simply the dot product

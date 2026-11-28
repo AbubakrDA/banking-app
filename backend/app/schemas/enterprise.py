@@ -1,15 +1,16 @@
 from datetime import datetime
-from typing import Optional, List, Dict, Any
-from pydantic import BaseModel, Field, EmailStr, ConfigDict
+from typing import Any
+
+from pydantic import BaseModel, ConfigDict, EmailStr, Field
 
 
 class TenantBrandingUpdate(BaseModel):
-    logo_url: Optional[str] = Field(None, max_length=512)
+    logo_url: str | None = Field(None, max_length=512)
     primary_color: str = Field("#0B192C", max_length=32)
     accent_color: str = Field("#1E3E62", max_length=32)
     font_family: str = Field("Inter, sans-serif", max_length=64)
-    email_footer_text: Optional[str] = None
-    custom_css_vars: Optional[Dict[str, str]] = None
+    email_footer_text: str | None = None
+    custom_css_vars: dict[str, str] | None = None
 
 
 class TenantBrandingRead(BaseModel):
@@ -17,12 +18,12 @@ class TenantBrandingRead(BaseModel):
 
     id: str
     tenant_id: str
-    logo_url: Optional[str] = None
+    logo_url: str | None = None
     primary_color: str
     accent_color: str
     font_family: str
-    email_footer_text: Optional[str] = None
-    custom_css_vars: Optional[Dict[str, Any]] = None
+    email_footer_text: str | None = None
+    custom_css_vars: dict[str, Any] | None = None
     created_at: datetime
     updated_at: datetime
 
@@ -59,7 +60,7 @@ class SecurityPostureResponse(BaseModel):
     active_sessions_count: int
     neutralized_threats_count: int
     data_retention_days: int
-    last_audit_event_timestamp: Optional[str] = None
+    last_audit_event_timestamp: str | None = None
     status: str = "SECURE"
 
 
@@ -68,7 +69,7 @@ class SecurityPolicyUpdate(BaseModel):
     session_timeout_minutes: int = Field(60, ge=15, le=1440)
     password_rotation_days: int = Field(90, ge=30, le=365)
     data_retention_days: int = Field(365, ge=30, le=3650)
-    allowed_ip_ranges: Optional[List[str]] = None
+    allowed_ip_ranges: list[str] | None = None
 
 
 class SecurityPolicyRead(BaseModel):
@@ -80,14 +81,14 @@ class SecurityPolicyRead(BaseModel):
     session_timeout_minutes: int
     password_rotation_days: int
     data_retention_days: int
-    allowed_ip_ranges: Optional[List[str]] = None
+    allowed_ip_ranges: list[str] | None = None
     created_at: datetime
     updated_at: datetime
 
 
 class SessionRevokeRequest(BaseModel):
     user_id: str
-    reason: Optional[str] = Field(None, max_length=255)
+    reason: str | None = Field(None, max_length=255)
 
 
 class SessionRevokeResponse(BaseModel):
@@ -107,11 +108,11 @@ class AuditLogRead(BaseModel):
     actor_role: str
     event_type: str
     target_resource: str
-    ip_address: Optional[str] = None
-    user_agent: Optional[str] = None
+    ip_address: str | None = None
+    user_agent: str | None = None
     status: str
-    details: Optional[Dict[str, Any]] = None
-    prev_hash: Optional[str] = None
+    details: dict[str, Any] | None = None
+    prev_hash: str | None = None
     event_hash: str
     created_at: datetime
 
@@ -119,9 +120,9 @@ class AuditLogRead(BaseModel):
 class AuditLogVerifyResponse(BaseModel):
     valid: bool
     total_records: int
-    broken_index: Optional[int] = None
-    broken_id: Optional[str] = None
-    reason: Optional[str] = None
+    broken_index: int | None = None
+    broken_id: str | None = None
+    reason: str | None = None
 
 
 class AuditLogExportResponse(BaseModel):
@@ -136,7 +137,7 @@ class ModelRoutingConfigUpdate(BaseModel):
     fallback_model: str = Field("gemini-2.5-pro", max_length=64)
     temperature: float = Field(0.2, ge=0.0, le=1.0)
     max_tokens: int = Field(2048, ge=256, le=8192)
-    system_instructions_override: Optional[str] = None
+    system_instructions_override: str | None = None
 
 
 class ModelRoutingConfigRead(BaseModel):
@@ -148,6 +149,6 @@ class ModelRoutingConfigRead(BaseModel):
     fallback_model: str
     temperature: float
     max_tokens: int
-    system_instructions_override: Optional[str] = None
+    system_instructions_override: str | None = None
     created_at: datetime
     updated_at: datetime

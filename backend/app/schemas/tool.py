@@ -1,6 +1,7 @@
 from datetime import datetime
-from typing import Optional, List, Dict, Any
-from pydantic import BaseModel, Field, ConfigDict
+from typing import Any
+
+from pydantic import BaseModel, ConfigDict, Field
 
 
 class ToolDefinitionRead(BaseModel):
@@ -10,15 +11,15 @@ class ToolDefinitionRead(BaseModel):
     description: str = Field(..., description="Function purpose and behavior")
     target_subsystem: str = Field(..., description="Underlying module e.g. Business Data, Knowledge Base")
     risk_level: str = Field(..., description="LOW | MEDIUM | HIGH")
-    parameters_schema: Dict[str, Any] = Field(..., description="JSON Schema for tool arguments")
+    parameters_schema: dict[str, Any] = Field(..., description="JSON Schema for tool arguments")
     requires_human_approval: bool = Field(..., description="Whether human approval is required prior to execution")
 
 
 class ToolExecuteRequest(BaseModel):
     tool_name: str = Field(..., min_length=2, max_length=128)
     caller_agent: str = Field("customer_support_agent", description="customer_support_agent | billing_agent | supervisor_agent | admin_copilot")
-    caller_id: Optional[str] = Field(None, description="Identifier of customer, conversation, or operator")
-    parameters: Dict[str, Any] = Field(default_factory=dict, description="Execution parameters matching tool schema")
+    caller_id: str | None = Field(None, description="Identifier of customer, conversation, or operator")
+    parameters: dict[str, Any] = Field(default_factory=dict, description="Execution parameters matching tool schema")
 
 
 class ToolExecuteResponse(BaseModel):
@@ -29,14 +30,14 @@ class ToolExecuteResponse(BaseModel):
     risk_level: str
     status: str
     requires_approval: bool
-    result: Optional[Dict[str, Any]] = None
+    result: dict[str, Any] | None = None
     message: str
     duration_ms: float = 0.0
 
 
 class ToolApprovalDecisionRequest(BaseModel):
     decision: str = Field(..., description="approve | reject")
-    reason: Optional[str] = Field(None, description="Optional justification or rejection reason")
+    reason: str | None = Field(None, description="Optional justification or rejection reason")
 
 
 class ToolExecutionRead(BaseModel):
@@ -47,17 +48,17 @@ class ToolExecutionRead(BaseModel):
     tool_name: str
     caller_agent: str
     caller_id: str
-    requested_by_user_id: Optional[str] = None
-    requested_by_role: Optional[str] = None
+    requested_by_user_id: str | None = None
+    requested_by_role: str | None = None
     risk_level: str
     status: str
-    input_parameters: Dict[str, Any]
-    raw_result: Optional[Dict[str, Any]] = None
-    error_message: Optional[str] = None
+    input_parameters: dict[str, Any]
+    raw_result: dict[str, Any] | None = None
+    error_message: str | None = None
     duration_ms: float
-    approved_by: Optional[str] = None
-    approved_at: Optional[datetime] = None
-    rejection_reason: Optional[str] = None
+    approved_by: str | None = None
+    approved_at: datetime | None = None
+    rejection_reason: str | None = None
     created_at: datetime
     updated_at: datetime
 
@@ -66,7 +67,7 @@ class MCPServerConfigCreate(BaseModel):
     name: str = Field(..., max_length=128)
     transport_type: str = Field("http", description="http | sse | stdio")
     endpoint_url: str = Field(..., max_length=512)
-    auth_token: Optional[str] = Field(None, max_length=512)
+    auth_token: str | None = Field(None, max_length=512)
     is_enabled: bool = True
 
 
@@ -79,6 +80,6 @@ class MCPServerConfigRead(BaseModel):
     transport_type: str
     endpoint_url: str
     is_enabled: bool
-    discovered_tools: Optional[List[Dict[str, Any]]] = None
+    discovered_tools: list[dict[str, Any]] | None = None
     created_at: datetime
     updated_at: datetime

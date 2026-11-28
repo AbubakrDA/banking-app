@@ -1,6 +1,6 @@
 import re
 from dataclasses import dataclass, field
-from typing import Dict, Any, Literal
+from typing import Any, Literal
 
 IntentType = Literal[
     "balance",
@@ -19,18 +19,18 @@ _AMOUNT_RE = re.compile(r"(?:\$|USD|EUR|SDG)?\s*(\d+(?:\.\d{1,2})?)\s*(USD|EUR|S
 class ClassifiedIntent:
     intent: IntentType
     confidence: float
-    entities: Dict[str, Any] = field(default_factory=dict)
+    entities: dict[str, Any] = field(default_factory=dict)
 
 
 def classify_intent_and_extract(text: str) -> ClassifiedIntent:
     """Rule-based bilingual (AR/EN/mixed) intent classifier and entity extractor."""
     low = text.lower()
-    entities: Dict[str, Any] = {}
+    entities: dict[str, Any] = {}
 
     m = _AMOUNT_RE.search(text)
     if m and any(k in low for k in ("transfer", "send", "pay", "حول", "تحويل", "ادفع", "$", "usd", "eur", "sdg")):
         raw_val = float(m.group(1))
-        entities["amount_minor"] = int(round(raw_val * 100))
+        entities["amount_minor"] = round(raw_val * 100)
         curr = (m.group(2) or "USD").upper()
         if curr == "دولار":
             curr = "USD"

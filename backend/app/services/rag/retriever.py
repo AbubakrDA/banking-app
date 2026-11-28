@@ -1,5 +1,6 @@
 import re
-from typing import List, Dict, Any
+from typing import Any
+
 from app.services.rag.embedder import VectorEmbedder
 
 
@@ -23,10 +24,10 @@ class HybridRetriever:
     def search_and_rank(
         cls,
         query: str,
-        chunks: List[Dict[str, Any]],
+        chunks: list[dict[str, Any]],
         top_k: int = 5,
         alpha: float = 0.7,
-    ) -> List[Dict[str, Any]]:
+    ) -> list[dict[str, Any]]:
         """
         Ranks candidate chunks using hybrid score:
         score = alpha * vector_score + (1 - alpha) * keyword_score
