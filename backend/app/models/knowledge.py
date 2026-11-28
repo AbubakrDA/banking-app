@@ -1,6 +1,8 @@
-from typing import Optional, Dict, Any, List
-from sqlalchemy import String, Integer, Text, Boolean, JSON, ForeignKey
+from typing import Any
+
+from sqlalchemy import JSON, Boolean, ForeignKey, Integer, String, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
+
 from app.models.base import TenantScopedModel
 
 
@@ -8,15 +10,15 @@ class KBCollection(TenantScopedModel):
     __tablename__ = "kb_collections"
 
     name: Mapped[str] = mapped_column(String(255), nullable=False)
-    description: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    description: Mapped[str | None] = mapped_column(Text, nullable=True)
     is_public: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
 
-    documents: Mapped[List["KBDocument"]] = relationship(
+    documents: Mapped[list["KBDocument"]] = relationship(
         "KBDocument",
         back_populates="collection",
         cascade="all, delete-orphan",
     )
-    chunks: Mapped[List["KBChunk"]] = relationship(
+    chunks: Mapped[list["KBChunk"]] = relationship(
         "KBChunk",
         back_populates="collection",
         cascade="all, delete-orphan",
@@ -43,7 +45,7 @@ class KBDocument(TenantScopedModel):
         nullable=False,
         comment="manual_entry | file_upload | url | faq",
     )
-    source_url: Mapped[Optional[str]] = mapped_column(String(512), nullable=True)
+    source_url: Mapped[str | None] = mapped_column(String(512), nullable=True)
     version: Mapped[int] = mapped_column(Integer, default=1, nullable=False)
     status: Mapped[str] = mapped_column(
         String(32),
@@ -52,10 +54,10 @@ class KBDocument(TenantScopedModel):
         comment="draft | indexing | indexed | archived | error",
     )
     chunk_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
-    doc_metadata: Mapped[Optional[Dict[str, Any]]] = mapped_column(JSON, default=dict)
+    doc_metadata: Mapped[dict[str, Any] | None] = mapped_column(JSON, default=dict)
 
     collection: Mapped["KBCollection"] = relationship("KBCollection", back_populates="documents")
-    chunks: Mapped[List["KBChunk"]] = relationship(
+    chunks: Mapped[list["KBChunk"]] = relationship(
         "KBChunk",
         back_populates="document",
         cascade="all, delete-orphan",
@@ -87,9 +89,9 @@ class KBChunk(TenantScopedModel):
     )
     chunk_index: Mapped[int] = mapped_column(Integer, nullable=False)
     content: Mapped[str] = mapped_column(Text, nullable=False)
-    embedding: Mapped[Optional[List[float]]] = mapped_column(JSON, nullable=True)
+    embedding: Mapped[list[float] | None] = mapped_column(JSON, nullable=True)
     token_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
-    chunk_metadata: Mapped[Optional[Dict[str, Any]]] = mapped_column(JSON, default=dict)
+    chunk_metadata: Mapped[dict[str, Any] | None] = mapped_column(JSON, default=dict)
 
     document: Mapped["KBDocument"] = relationship("KBDocument", back_populates="chunks")
     collection: Mapped["KBCollection"] = relationship("KBCollection", back_populates="chunks")

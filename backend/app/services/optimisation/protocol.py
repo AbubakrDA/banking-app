@@ -1,5 +1,5 @@
 from dataclasses import dataclass
-from typing import List, Protocol, runtime_checkable
+from typing import Protocol, runtime_checkable
 
 
 @dataclass(frozen=True)
@@ -21,7 +21,7 @@ class AllocationPlan:
     provider_name: str
     total_available_minor: int
     total_allocated_minor: int
-    items: List[AllocationItem]
+    items: list[AllocationItem]
 
 
 @runtime_checkable
@@ -34,6 +34,6 @@ class OptimisationProvider(Protocol):
         self,
         *,
         total_available_minor: int,
-        demands: List[AllocationDemand],
+        demands: list[AllocationDemand],
     ) -> AllocationPlan:
         ...

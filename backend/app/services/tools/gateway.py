@@ -1,9 +1,10 @@
-from typing import Dict, Any, Optional
+from typing import Any
+
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.auth import AuthenticatedUser
-from app.services.banking.service import BankingService, AccessDeniedError
 from app.services.ai.retrieval import PolicyRetrievalService
+from app.services.banking.service import AccessDeniedError, BankingService
 
 
 def _fmt_minor(amount_minor: int, currency: str) -> str:
@@ -30,8 +31,8 @@ class BankingToolGateway:
         tool_name: str,
         db: AsyncSession,
         user: AuthenticatedUser,
-        params: Optional[Dict[str, Any]] = None,
-    ) -> Dict[str, Any]:
+        params: dict[str, Any] | None = None,
+    ) -> dict[str, Any]:
         params = params or {}
         if tool_name not in cls.REGISTERED_TOOLS:
             await BankingService.record_audit(

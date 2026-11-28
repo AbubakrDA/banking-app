@@ -1,3 +1,5 @@
+from typing import Annotated
+
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from pydantic import BaseModel
 from sqlalchemy import select
@@ -21,9 +23,9 @@ class TenantContextInfo(BaseModel):
 @router.get("/current", response_model=APIResponse[TenantContextInfo])
 async def get_current_tenant(
     request: Request,
-    _surface: AuthenticatedUser = Depends(require_surface("staff")),
-    current_user: AuthenticatedUser = Depends(require_roles("employee", "risk_officer", "admin")),
-    db: AsyncSession = Depends(get_db),
+    _surface: Annotated[AuthenticatedUser, Depends(require_surface("staff"))],
+    current_user: Annotated[AuthenticatedUser, Depends(require_roles("employee", "risk_officer", "admin"))],
+    db: Annotated[AsyncSession, Depends(get_db)],
 ) -> APIResponse[TenantContextInfo]:
     res = await db.execute(select(Tenant).where(Tenant.id == current_user.tenant_id))
     tenant = res.scalar_one_or_none()

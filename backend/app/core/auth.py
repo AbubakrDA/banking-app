@@ -1,5 +1,8 @@
-from typing import Callable, Union, Sequence, Optional, Literal
-from fastapi import Depends, Header, HTTPException, status, Request, Query
+from collections.abc import Callable, Sequence
+from typing import Annotated, Literal
+
+from fastapi import Depends, Header, HTTPException, Query, Request, status
+
 from app.core.database import tenant_context_var
 from app.core.security import verify_access_token
 
@@ -19,7 +22,7 @@ class AuthenticatedUser:
 
 async def get_current_user(
     request: Request,
-    authorization: str | None = Header(default=None),
+    authorization: Annotated[str | None, Header()] = None,
 ) -> AuthenticatedUser:
     if not authorization or not authorization.startswith("Bearer "):
         raise HTTPException(
@@ -59,7 +62,7 @@ async def get_current_user(
     return user
 
 
-def require_roles(*allowed_roles: Union[str, Sequence[str]]) -> Callable[..., AuthenticatedUser]:
+def require_roles(*allowed_roles: str | Sequence[str]) -> Callable[..., AuthenticatedUser]:
     flat_roles: set[str] = set()
     for item in allowed_roles:
         if isinstance(item, str):
@@ -67,7 +70,7 @@ def require_roles(*allowed_roles: Union[str, Sequence[str]]) -> Callable[..., Au
         else:
             flat_roles.update(item)
 
-    def role_checker(current_user: AuthenticatedUser = Depends(get_current_user)) -> AuthenticatedUser:
+    def role_checker(current_user: Annotated[AuthenticatedUser, Depends(get_current_user)]) -> AuthenticatedUser:
         if current_user.role not in flat_roles or current_user.role not in BANKING_ROLES:
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
@@ -80,10 +83,10 @@ def require_roles(*allowed_roles: Union[str, Sequence[str]]) -> Callable[..., Au
 
 
 def get_staff_access_reason(
-    x_override_reason: Optional[str] = Header(default=None, alias="X-Override-Reason"),
-    x_access_reason: Optional[str] = Header(default=None, alias="X-Access-Reason"),
-    reason: Optional[str] = Query(default=None),
-) -> Optional[str]:
+    x_override_reason: Annotated[str | None, Header(alias="X-Override-Reason")] = None,
+    x_access_reason: Annotated[str | None, Header(alias="X-Access-Reason")] = None,
+    reason: Annotated[str | None, Query()] = None,
+) -> str | None:
     """Extracts written access reason from X-Override-Reason, X-Access-Reason, or ?reason=."""
     val = (x_override_reason or x_access_reason or reason or "").strip()
     return val or None
@@ -92,7 +95,7 @@ def get_staff_access_reason(
 def require_surface(surface: Literal["customer", "staff", "both"]) -> Callable[..., AuthenticatedUser]:
     """Enforces that a route only accepts tokens belonging to its declared surface."""
 
-    def surface_checker(current_user: AuthenticatedUser = Depends(get_current_user)) -> AuthenticatedUser:
+    def surface_checker(current_user: Annotated[AuthenticatedUser, Depends(get_current_user)]) -> AuthenticatedUser:
         if surface == "customer" and current_user.role != "customer":
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,

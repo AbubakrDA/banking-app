@@ -1,4 +1,4 @@
-from typing import Tuple, Literal
+from typing import Literal
 
 IntentType = Literal[
     "reschedule_appointment",
@@ -18,7 +18,7 @@ class IntentAndSentimentAnalyzer:
     """
 
     @classmethod
-    def analyze(cls, text: str) -> Tuple[IntentType, SentimentType, float]:
+    def analyze(cls, text: str) -> tuple[IntentType, SentimentType, float]:
         lower = text.lower()
 
         # 1. Intent Detection

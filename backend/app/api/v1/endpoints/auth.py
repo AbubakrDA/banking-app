@@ -1,18 +1,25 @@
 import uuid
 from datetime import timedelta
-from typing import List
-from fastapi import APIRouter, Depends, HTTPException, status, Request
-from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select
+from typing import Annotated
 
-from app.core.database import get_db
+from fastapi import APIRouter, Depends, HTTPException, Request, status
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.core.auth import (
+    BANKING_ROLES,
+    STAFF_ROLES,
+    AuthenticatedUser,
+    require_roles,
+    require_surface,
+)
 from app.core.config import settings
+from app.core.database import get_db
 from app.core.mfa import get_mfa_provider
-from app.core.security import hash_password, verify_password, create_access_token
-from app.core.auth import require_roles, require_surface, AuthenticatedUser, STAFF_ROLES, BANKING_ROLES
+from app.core.security import create_access_token, hash_password, verify_password
 from app.models.user import User
+from app.schemas.auth import LoginRequest, TokenResponse, UserCreate, UserRead
 from app.schemas.envelope import APIResponse
-from app.schemas.auth import LoginRequest, TokenResponse, UserRead, UserCreate
 
 router = APIRouter()
 
@@ -21,7 +28,7 @@ router = APIRouter()
 async def login(
     login_data: LoginRequest,
     request: Request,
-    db: AsyncSession = Depends(get_db),
+    db: Annotated[AsyncSession, Depends(get_db)],
 ) -> APIResponse[TokenResponse]:
     tenant_id = login_data.tenant_id or settings.DEFAULT_TENANT_ID
 
@@ -87,8 +94,8 @@ async def login(
 @router.get("/me", response_model=APIResponse[UserRead])
 async def get_current_user_profile(
     request: Request,
-    _surface: AuthenticatedUser = Depends(require_surface("both")),
-    current_user: AuthenticatedUser = Depends(require_roles(*BANKING_ROLES)),
+    _surface: Annotated[AuthenticatedUser, Depends(require_surface("both"))],
+    current_user: Annotated[AuthenticatedUser, Depends(require_roles(*BANKING_ROLES))],
 ) -> APIResponse[UserRead]:
     user_data = UserRead(
         id=current_user.id,
@@ -105,13 +112,13 @@ async def get_current_user_profile(
     )
 
 
-@router.get("/users", response_model=APIResponse[List[UserRead]])
+@router.get("/users", response_model=APIResponse[list[UserRead]])
 async def list_tenant_users(
     request: Request,
-    _surface: AuthenticatedUser = Depends(require_surface("staff")),
-    current_user: AuthenticatedUser = Depends(require_roles("admin")),
-    db: AsyncSession = Depends(get_db),
-) -> APIResponse[List[UserRead]]:
+    _surface: Annotated[AuthenticatedUser, Depends(require_surface("staff"))],
+    current_user: Annotated[AuthenticatedUser, Depends(require_roles("admin"))],
+    db: Annotated[AsyncSession, Depends(get_db)],
+) -> APIResponse[list[UserRead]]:
     # Strict Tenant Scoping: query only users belonging to caller's tenant_id
     result = await db.execute(
         select(User).where(User.tenant_id == current_user.tenant_id)
@@ -141,9 +148,9 @@ async def list_tenant_users(
 async def create_tenant_user(
     new_user: UserCreate,
     request: Request,
-    _surface: AuthenticatedUser = Depends(require_surface("staff")),
-    current_user: AuthenticatedUser = Depends(require_roles("admin")),
-    db: AsyncSession = Depends(get_db),
+    _surface: Annotated[AuthenticatedUser, Depends(require_surface("staff"))],
+    current_user: Annotated[AuthenticatedUser, Depends(require_roles("admin"))],
+    db: Annotated[AsyncSession, Depends(get_db)],
 ) -> APIResponse[UserRead]:
     # Check for duplicate email in this tenant
     existing = await db.execute(

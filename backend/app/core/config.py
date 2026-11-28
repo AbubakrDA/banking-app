@@ -1,4 +1,4 @@
-from typing import List
+
 from pydantic import Field, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -73,7 +73,7 @@ class Settings(BaseSettings):
     AGENT_NETWORK_PROVIDER: str | None = Field(default=None)
 
     # CORS
-    BACKEND_CORS_ORIGINS: List[str] = [
+    BACKEND_CORS_ORIGINS: list[str] = [
         "http://localhost:3000",
         "http://localhost:5173",
         "http://127.0.0.1:3000",

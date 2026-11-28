@@ -1,6 +1,6 @@
 from datetime import datetime
-from typing import Optional, List
-from pydantic import BaseModel, Field, ConfigDict
+
+from pydantic import BaseModel, ConfigDict, Field
 
 
 class BankAccountRead(BaseModel):
@@ -26,12 +26,12 @@ class BankTransactionRead(BaseModel):
     amount_minor: int
     currency: str
     description: str
-    counterparty_masked: Optional[str] = None
+    counterparty_masked: str | None = None
     occurred_at: datetime
 
 
 class PaginatedTransactionsResponse(BaseModel):
-    items: List[BankTransactionRead]
+    items: list[BankTransactionRead]
     total: int
     page: int
     page_size: int
@@ -42,8 +42,8 @@ class TransferCreateRequest(BaseModel):
     to_account_id: str
     amount_minor: int = Field(..., gt=0, description="Transfer amount in integer minor units (must be > 0)")
     currency: str = Field("USD", min_length=3, max_length=3)
-    reference: Optional[str] = Field(None, max_length=255)
-    idempotency_key: Optional[str] = Field(None, max_length=128)
+    reference: str | None = Field(None, max_length=255)
+    idempotency_key: str | None = Field(None, max_length=128)
     is_cross_border: bool = False
 
 
@@ -57,18 +57,18 @@ class BankTransferRead(BaseModel):
     requested_by_user_id: str
     amount_minor: int
     currency: str
-    reference: Optional[str] = None
+    reference: str | None = None
     status: str
     risk_score: int
-    approved_by_user_id: Optional[str] = None
-    rejection_reason: Optional[str] = None
-    idempotency_key: Optional[str] = None
+    approved_by_user_id: str | None = None
+    rejection_reason: str | None = None
+    idempotency_key: str | None = None
     is_cross_border: bool = False
     created_at: datetime
 
 
 class ApprovalDecisionRequest(BaseModel):
-    reason: Optional[str] = Field(None, max_length=255)
+    reason: str | None = Field(None, max_length=255)
 
 
 class BankCardRead(BaseModel):
@@ -90,7 +90,7 @@ class CardStatusUpdateRequest(BaseModel):
 class CustomerMaskedRead(BaseModel):
     id: str
     name: str
-    email_masked: Optional[str] = None
+    email_masked: str | None = None
     national_id_masked: str
     tier: str
 
@@ -100,8 +100,8 @@ class RiskAlertRead(BaseModel):
 
     id: str
     customer_id: str
-    account_id: Optional[str] = None
-    transfer_id: Optional[str] = None
+    account_id: str | None = None
+    transfer_id: str | None = None
     severity: str
     risk_score: int
     summary: str
@@ -112,7 +112,7 @@ class RiskAlertRead(BaseModel):
 class PolicyDocumentCreate(BaseModel):
     title: str = Field(..., min_length=2, max_length=255)
     filename: str = Field(..., min_length=2, max_length=255)
-    pages: List[str] = Field(..., min_length=1, description="Extracted text per page")
+    pages: list[str] = Field(..., min_length=1, description="Extracted text per page")
 
 
 class PolicyDocumentRead(BaseModel):
@@ -123,11 +123,11 @@ class PolicyDocumentRead(BaseModel):
     filename: str
     status: str
     uploaded_by_user_id: str
-    reviewed_by_user_id: Optional[str] = None
-    review_reason: Optional[str] = None
+    reviewed_by_user_id: str | None = None
+    review_reason: str | None = None
     page_count: int
     created_at: datetime
 
 
 class PolicyReviewRequest(BaseModel):
-    reason: Optional[str] = Field(None, max_length=255)
+    reason: str | None = Field(None, max_length=255)
