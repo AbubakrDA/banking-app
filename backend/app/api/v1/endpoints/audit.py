@@ -46,7 +46,7 @@ async def list_audit_logs(
     res = await db.execute(
         select(AuditLog)
         .where(AuditLog.tenant_id == current_user.tenant_id)
-        .order_by(AuditLog.created_at.desc(), AuditLog.id.desc())
+        .order_by(AuditLog.chain_seq.desc(), AuditLog.created_at.desc(), AuditLog.id.desc())
         .limit(limit)
     )
     entries = list(res.scalars().all())
@@ -67,7 +67,12 @@ async def verify_audit_chain(
     res = await db.execute(
         select(AuditLog)
         .where(AuditLog.tenant_id == current_user.tenant_id)
-        .order_by(AuditLog.hash_timestamp.asc(), AuditLog.created_at.asc(), AuditLog.id.asc())
+        .order_by(
+            AuditLog.chain_seq.asc(),
+            AuditLog.hash_timestamp.asc(),
+            AuditLog.created_at.asc(),
+            AuditLog.id.asc(),
+        )
     )
     entries = list(res.scalars().all())
 

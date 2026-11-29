@@ -45,16 +45,23 @@ class EnterpriseAdminService:
         """Record an immutable, tamper-evident chained audit trail event."""
         now_iso = datetime.now(UTC).isoformat()
         prev_hash = "0" * 64
+        next_seq = 1
         if db:
             latest_res = await db.execute(
                 select(AuditLog)
                 .where(AuditLog.tenant_id == tenant_id)
-                .order_by(AuditLog.hash_timestamp.desc(), AuditLog.created_at.desc(), AuditLog.id.desc())
+                .order_by(
+                    AuditLog.chain_seq.desc(),
+                    AuditLog.hash_timestamp.desc(),
+                    AuditLog.created_at.desc(),
+                    AuditLog.id.desc(),
+                )
                 .limit(1)
             )
             latest_entry = latest_res.scalar_one_or_none()
             if latest_entry is not None:
                 prev_hash = latest_entry.event_hash
+                next_seq = (latest_entry.chain_seq or 0) + 1
 
         event_hash = AuditLog.compute_event_hash(
             prev_hash=prev_hash,
@@ -81,6 +88,7 @@ class EnterpriseAdminService:
             prev_hash=prev_hash,
             hash_timestamp=now_iso,
             event_hash=event_hash,
+            chain_seq=next_seq,
         )
         if db:
             db.add(entry)
@@ -93,7 +101,12 @@ class EnterpriseAdminService:
         res = await db.execute(
             select(AuditLog)
             .where(AuditLog.tenant_id == tenant_id)
-            .order_by(AuditLog.hash_timestamp.asc(), AuditLog.created_at.asc(), AuditLog.id.asc())
+            .order_by(
+                AuditLog.chain_seq.asc(),
+                AuditLog.hash_timestamp.asc(),
+                AuditLog.created_at.asc(),
+                AuditLog.id.asc(),
+            )
         )
         logs = res.scalars().all()
         expected_prev = "0" * 64

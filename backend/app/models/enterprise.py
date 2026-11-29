@@ -45,6 +45,7 @@ class AuditLog(TenantScopedModel):
     prev_hash: Mapped[str | None] = mapped_column(String(64), nullable=True)
     hash_timestamp: Mapped[str | None] = mapped_column(String(64), nullable=True)
     event_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    chain_seq: Mapped[int] = mapped_column(Integer, default=0, nullable=False, index=True)
 
     @staticmethod
     def compute_event_hash(
@@ -63,6 +64,7 @@ class AuditLog(TenantScopedModel):
         kwargs.setdefault("actor_role", "agent")
         kwargs.setdefault("status", "SUCCESS")
         kwargs.setdefault("prev_hash", "0" * 64)
+        kwargs.setdefault("chain_seq", 0)
         if "hash_timestamp" not in kwargs or kwargs["hash_timestamp"] is None:
             kwargs["hash_timestamp"] = datetime.now(UTC).isoformat()
         if "event_hash" not in kwargs:
