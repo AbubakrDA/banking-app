@@ -11,6 +11,8 @@ if [ -f ".env" ]; then
   set +a
 fi
 
+DB_URL="${DATABASE_URL:-sqlite+aiosqlite:///./local.db}"
+export DATABASE_URL="$DB_URL"
 PG_HOST="${POSTGRES_SERVER:-localhost}"
 PG_PORT="${POSTGRES_PORT:-5432}"
 REDIS_HOST="${REDIS_HOST:-localhost}"
@@ -18,17 +20,22 @@ REDIS_PORT="${REDIS_PORT:-6379}"
 BACKEND_HOST="${BACKEND_HOST:-127.0.0.1}"
 BACKEND_PORT="${BACKEND_PORT:-8000}"
 
-if ! command -v pg_isready >/dev/null 2>&1; then
-  echo "ERROR: PostgreSQL 16 client tools (pg_isready) not found in PATH." >&2
-  exit 1
-fi
-pg_isready -h "$PG_HOST" -p "$PG_PORT" >/dev/null
+if [[ "$DB_URL" == sqlite* ]]; then
+  echo "Skipping PostgreSQL check (DATABASE_URL uses SQLite: $DB_URL)"
+  echo "Skipping Redis check (optional in SQLite local development mode)"
+else
+  if ! command -v pg_isready >/dev/null 2>&1; then
+    echo "ERROR: PostgreSQL 16 client tools (pg_isready) not found in PATH." >&2
+    exit 1
+  fi
+  pg_isready -h "$PG_HOST" -p "$PG_PORT" >/dev/null
 
-if ! command -v redis-cli >/dev/null 2>&1; then
-  echo "ERROR: redis-cli not found in PATH." >&2
-  exit 1
+  if ! command -v redis-cli >/dev/null 2>&1; then
+    echo "ERROR: redis-cli not found in PATH." >&2
+    exit 1
+  fi
+  redis-cli -h "$REDIS_HOST" -p "$REDIS_PORT" ping >/dev/null
 fi
-redis-cli -h "$REDIS_HOST" -p "$REDIS_PORT" ping >/dev/null
 
 cd "$ROOT_DIR/backend"
 python -m scripts.check_env
