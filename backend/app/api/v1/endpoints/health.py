@@ -14,6 +14,9 @@ from app.schemas.health import ComponentStatus, HealthCheckResponse
 router = APIRouter()
 
 
+_DIALECT_LABELS = {"postgresql": "PostgreSQL", "sqlite": "SQLite"}
+
+
 @router.get("/health", response_model=APIResponse[HealthCheckResponse])
 async def health_check(
     request: Request,
@@ -24,7 +27,9 @@ async def health_check(
     # 1. Database check
     try:
         await db.execute(text("SELECT 1"))
-        components["database"] = ComponentStatus(status="healthy", details="PostgreSQL connected")
+        dialect_name = db.get_bind().dialect.name
+        label = _DIALECT_LABELS.get(dialect_name, dialect_name)
+        components["database"] = ComponentStatus(status="healthy", details=f"{label} connected")
     except (SQLAlchemyError, OSError, TimeoutError) as e:
         logging.getLogger(__name__).warning("Health database check failed: %s", type(e).__name__)
         components["database"] = ComponentStatus(status="degraded", details=f"Database unready: {str(e)[:50]}")
