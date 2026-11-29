@@ -1,5 +1,4 @@
-from typing import Protocol, runtime_checkable
-
+from typing import Protocol, Optional, runtime_checkable
 from app.core.config import Settings, settings
 
 
@@ -9,7 +8,7 @@ class MFAProvider(Protocol):
 
     provider_name: str
 
-    async def verify(self, *, user_id: str, action: str, code: str | None) -> bool:
+    async def verify(self, *, user_id: str, action: str, code: Optional[str]) -> bool:
         ...
 
 
@@ -18,7 +17,7 @@ class StubMFAProvider:
 
     provider_name = "stub"
 
-    async def verify(self, *, user_id: str, action: str, code: str | None) -> bool:
+    async def verify(self, *, user_id: str, action: str, code: Optional[str]) -> bool:
         return bool(code and len(code.strip()) >= 6)
 
 

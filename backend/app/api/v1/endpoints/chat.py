@@ -1,11 +1,10 @@
-from typing import Annotated, Any
-
+from typing import List, Dict, Any, Optional
 from fastapi import APIRouter, Depends, Request
 from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.auth import AuthenticatedUser, get_staff_access_reason, require_roles, require_surface
 from app.core.database import get_db
+from app.core.auth import AuthenticatedUser, require_roles, require_surface, get_staff_access_reason
 from app.schemas.envelope import APIResponse
 from app.services.ai.agent import BankingAIAgent
 
@@ -20,22 +19,22 @@ class BankingChatResponse(BaseModel):
     reply: str
     language: str
     intent: str
-    entities: dict[str, Any]
-    citations: list[dict[str, Any]]
+    entities: Dict[str, Any]
+    citations: List[Dict[str, Any]]
     blocked: bool
-    tool_used: str | None = None
+    tool_used: Optional[str] = None
 
 
 @router.post("", response_model=APIResponse[BankingChatResponse])
 async def chat_turn(
     payload: BankingChatRequest,
     request: Request,
-    _surface: Annotated[AuthenticatedUser, Depends(require_surface("both"))],
-    current_user: Annotated[AuthenticatedUser, Depends(
+    _surface: AuthenticatedUser = Depends(require_surface("both")),
+    current_user: AuthenticatedUser = Depends(
         require_roles("customer", "employee", "risk_officer", "admin", "hr", "marketing")
-    )],
-    reason: Annotated[str | None, Depends(get_staff_access_reason)],
-    db: Annotated[AsyncSession, Depends(get_db)],
+    ),
+    reason: Optional[str] = Depends(get_staff_access_reason),
+    db: AsyncSession = Depends(get_db),
 ) -> APIResponse[BankingChatResponse]:
     result = await BankingAIAgent.handle_message(
         db,
