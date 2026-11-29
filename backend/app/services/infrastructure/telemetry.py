@@ -1,15 +1,15 @@
 import time
-from datetime import datetime, timezone
-from typing import List
-from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import text, select, func
+from datetime import UTC, datetime
 
-from app.models.document import Document
+from sqlalchemy import func, select, text
+from sqlalchemy.ext.asyncio import AsyncSession
+
 from app.models.conversation import Message
+from app.models.document import Document
 from app.schemas.infrastructure import (
-    ServiceTelemetryItem,
     InfrastructureDashboardResponse,
     ScalingPolicyResponse,
+    ServiceTelemetryItem,
     TenantQuotaUsageResponse,
 )
 
@@ -26,7 +26,7 @@ class CloudInfrastructureService:
     @classmethod
     async def get_dashboard_telemetry(cls, db: AsyncSession) -> InfrastructureDashboardResponse:
         """Inspect and aggregate cloud service infrastructure metrics."""
-        services: List[ServiceTelemetryItem] = []
+        services: list[ServiceTelemetryItem] = []
 
         # 1. FastAPI Gateway
         services.append(
@@ -125,7 +125,7 @@ class CloudInfrastructureService:
             rpo_benchmark="< 1 Hour",
             rto_benchmark="< 4 Hours",
             last_backup_status=backup_status,
-            timestamp=datetime.now(timezone.utc).isoformat(),
+            timestamp=datetime.now(UTC).isoformat(),
         )
 
     @classmethod

@@ -1,25 +1,25 @@
-from typing import List, Optional
+
 from fastapi import APIRouter, Depends, Request
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.database import get_db
 from app.core.auth import AuthenticatedUser, require_roles, require_surface
+from app.core.database import get_db
 from app.models.banking import PolicyDocument
-from app.schemas.envelope import APIResponse
 from app.schemas.banking import PolicyDocumentCreate, PolicyDocumentRead, PolicyReviewRequest
+from app.schemas.envelope import APIResponse
 from app.services.banking.service import BankingService
 
 router = APIRouter()
 
 
-@router.get("", response_model=APIResponse[List[PolicyDocumentRead]])
+@router.get("", response_model=APIResponse[list[PolicyDocumentRead]])
 async def list_policies(
     request: Request,
     _surface: AuthenticatedUser = Depends(require_surface("both")),
     current_user: AuthenticatedUser = Depends(require_roles("customer", "employee", "risk_officer", "admin", "hr", "marketing")),
     db: AsyncSession = Depends(get_db),
-) -> APIResponse[List[PolicyDocumentRead]]:
+) -> APIResponse[list[PolicyDocumentRead]]:
     stmt = select(PolicyDocument).where(PolicyDocument.tenant_id == current_user.tenant_id)
     if current_user.role == "customer":
         stmt = stmt.where(PolicyDocument.status == "approved")
@@ -59,7 +59,7 @@ async def upload_policy(
 async def approve_policy(
     policy_id: str,
     request: Request,
-    payload: Optional[PolicyReviewRequest] = None,
+    payload: PolicyReviewRequest | None = None,
     _surface: AuthenticatedUser = Depends(require_surface("staff")),
     current_user: AuthenticatedUser = Depends(require_roles("admin")),
     db: AsyncSession = Depends(get_db),
@@ -83,7 +83,7 @@ async def approve_policy(
 async def reject_policy(
     policy_id: str,
     request: Request,
-    payload: Optional[PolicyReviewRequest] = None,
+    payload: PolicyReviewRequest | None = None,
     _surface: AuthenticatedUser = Depends(require_surface("staff")),
     current_user: AuthenticatedUser = Depends(require_roles("admin")),
     db: AsyncSession = Depends(get_db),

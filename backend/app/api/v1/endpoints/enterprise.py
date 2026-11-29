@@ -1,30 +1,30 @@
 import uuid
-from typing import List, Optional
-from fastapi import APIRouter, Depends, HTTPException, status, Request, Query
-from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select
 
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.core.auth import AuthenticatedUser, get_current_user, require_roles
 from app.core.database import get_db
-from app.core.auth import get_current_user, require_roles, AuthenticatedUser
 from app.core.security import hash_password
 from app.models.enterprise import AuditLog
 from app.models.user import User
-from app.schemas.envelope import APIResponse
 from app.schemas.enterprise import (
-    TenantBrandingUpdate,
-    TenantBrandingRead,
-    StaffUserInviteRequest,
-    StaffUserRoleUpdateRequest,
-    StaffUserRead,
+    AuditLogExportResponse,
+    AuditLogRead,
+    AuditLogVerifyResponse,
+    ModelRoutingConfigRead,
+    ModelRoutingConfigUpdate,
     SecurityPostureResponse,
     SessionRevokeRequest,
     SessionRevokeResponse,
-    AuditLogRead,
-    AuditLogExportResponse,
-    AuditLogVerifyResponse,
-    ModelRoutingConfigUpdate,
-    ModelRoutingConfigRead,
+    StaffUserInviteRequest,
+    StaffUserRead,
+    StaffUserRoleUpdateRequest,
+    TenantBrandingRead,
+    TenantBrandingUpdate,
 )
+from app.schemas.envelope import APIResponse
 from app.services.enterprise.admin import EnterpriseAdminService
 
 router = APIRouter()
@@ -83,12 +83,12 @@ async def update_branding(
 # ---------------------------------------------------------
 # Staff User Management (RBAC)
 # ---------------------------------------------------------
-@router.get("/users", response_model=APIResponse[List[StaffUserRead]])
+@router.get("/users", response_model=APIResponse[list[StaffUserRead]])
 async def list_staff_users(
     request: Request,
     current_user: AuthenticatedUser = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
-) -> APIResponse[List[StaffUserRead]]:
+) -> APIResponse[list[StaffUserRead]]:
     """List staff members in the tenant."""
     res = await db.execute(select(User).where(User.tenant_id == current_user.tenant_id))
     users = res.scalars().all()
@@ -234,13 +234,13 @@ async def revoke_user_session(
     )
 
 
-@router.get("/audit-logs", response_model=APIResponse[List[AuditLogRead]])
+@router.get("/audit-logs", response_model=APIResponse[list[AuditLogRead]])
 async def list_audit_logs(
     request: Request,
-    event_type: Optional[str] = None,
+    event_type: str | None = None,
     current_user: AuthenticatedUser = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
-) -> APIResponse[List[AuditLogRead]]:
+) -> APIResponse[list[AuditLogRead]]:
     """List immutable security audit log events."""
     query = select(AuditLog).where(AuditLog.tenant_id == current_user.tenant_id)
     if event_type:

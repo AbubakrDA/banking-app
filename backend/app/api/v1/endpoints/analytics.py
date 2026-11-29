@@ -1,27 +1,27 @@
-import uuid
 import json
-from datetime import datetime, timezone
-from typing import List, Optional
-from fastapi import APIRouter, Depends, HTTPException, status, Request, Query
-from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select
+import uuid
+from datetime import UTC, datetime
 
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.core.auth import AuthenticatedUser, get_current_user, require_roles
 from app.core.database import get_db
-from app.core.auth import get_current_user, require_roles, AuthenticatedUser
-from app.models.analytics import AIInsight, OrganizationalMemoryEntry, ExecutiveReport
-from app.schemas.envelope import APIResponse
+from app.models.analytics import AIInsight, ExecutiveReport, OrganizationalMemoryEntry
 from app.schemas.analytics import (
-    KPIDashboardResponse,
-    AIInsightRead,
     AIInsightAcknowledge,
-    OrganizationalMemoryCreate,
-    OrganizationalMemoryRead,
+    AIInsightRead,
     CopilotQueryRequest,
     CopilotQueryResponse,
     ExecutiveReportCreate,
-    ExecutiveReportRead,
     ExecutiveReportExportResponse,
+    ExecutiveReportRead,
+    KPIDashboardResponse,
+    OrganizationalMemoryCreate,
+    OrganizationalMemoryRead,
 )
+from app.schemas.envelope import APIResponse
 from app.services.analytics.intelligence import AdminIntelligenceService
 
 router = APIRouter()
@@ -42,14 +42,14 @@ async def get_kpis(
     )
 
 
-@router.get("/insights", response_model=APIResponse[List[AIInsightRead]])
+@router.get("/insights", response_model=APIResponse[list[AIInsightRead]])
 async def list_insights(
     request: Request,
-    domain: Optional[str] = None,
-    evidence_tier: Optional[str] = None,
+    domain: str | None = None,
+    evidence_tier: str | None = None,
     current_user: AuthenticatedUser = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
-) -> APIResponse[List[AIInsightRead]]:
+) -> APIResponse[list[AIInsightRead]]:
     """List AI Insights for the tenant."""
     query = select(AIInsight).where(AIInsight.tenant_id == current_user.tenant_id)
     if domain:
@@ -68,12 +68,12 @@ async def list_insights(
     )
 
 
-@router.post("/insights/generate", response_model=APIResponse[List[AIInsightRead]])
+@router.post("/insights/generate", response_model=APIResponse[list[AIInsightRead]])
 async def generate_insights(
     request: Request,
     current_user: AuthenticatedUser = Depends(require_roles("owner", "admin")),
     db: AsyncSession = Depends(get_db),
-) -> APIResponse[List[AIInsightRead]]:
+) -> APIResponse[list[AIInsightRead]]:
     """Trigger real-time operational analysis and synthesize AI insights."""
     insights = await AdminIntelligenceService.generate_ai_insights(
         tenant_id=current_user.tenant_id,
@@ -112,7 +112,7 @@ async def acknowledge_insight(
 
     insight.is_acknowledged = ack.acknowledged
     insight.acknowledged_by = current_user.user_id
-    insight.acknowledged_at = datetime.now(timezone.utc)
+    insight.acknowledged_at = datetime.now(UTC)
     await db.commit()
 
     return APIResponse.ok(
@@ -122,13 +122,13 @@ async def acknowledge_insight(
     )
 
 
-@router.get("/organizational-memory", response_model=APIResponse[List[OrganizationalMemoryRead]])
+@router.get("/organizational-memory", response_model=APIResponse[list[OrganizationalMemoryRead]])
 async def list_organizational_memory(
     request: Request,
-    category: Optional[str] = None,
+    category: str | None = None,
     current_user: AuthenticatedUser = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
-) -> APIResponse[List[OrganizationalMemoryRead]]:
+) -> APIResponse[list[OrganizationalMemoryRead]]:
     """Retrieve organizational memory playbooks and historical resolutions."""
     query = select(OrganizationalMemoryEntry).where(
         OrganizationalMemoryEntry.tenant_id == current_user.tenant_id
@@ -196,13 +196,13 @@ async def query_copilot(
     )
 
 
-@router.get("/reports", response_model=APIResponse[List[ExecutiveReportRead]])
+@router.get("/reports", response_model=APIResponse[list[ExecutiveReportRead]])
 async def list_reports(
     request: Request,
-    period_type: Optional[str] = None,
+    period_type: str | None = None,
     current_user: AuthenticatedUser = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
-) -> APIResponse[List[ExecutiveReportRead]]:
+) -> APIResponse[list[ExecutiveReportRead]]:
     """List compiled executive intelligence reports."""
     query = select(ExecutiveReport).where(ExecutiveReport.tenant_id == current_user.tenant_id)
     if period_type:

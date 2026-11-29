@@ -3,8 +3,9 @@ import hashlib
 import hmac
 import json
 import time
-from typing import Dict, Any, Optional
 from datetime import timedelta
+from typing import Any
+
 from app.core.config import settings
 
 
@@ -37,7 +38,7 @@ def create_access_token(
     tenant_id: str,
     role: str,
     email: str,
-    expires_delta: Optional[timedelta] = None,
+    expires_delta: timedelta | None = None,
 ) -> str:
     now = int(time.time())
     if expires_delta:
@@ -63,14 +64,14 @@ def create_access_token(
     encoded_header = _base64url_encode(header_bytes)
     encoded_payload = _base64url_encode(payload_bytes)
 
-    signing_input = f"{encoded_header}.{encoded_payload}".encode("utf-8")
+    signing_input = f"{encoded_header}.{encoded_payload}".encode()
     signature = hmac.new(settings.SECRET_KEY.encode("utf-8"), signing_input, hashlib.sha256).digest()
     encoded_signature = _base64url_encode(signature)
 
     return f"{encoded_header}.{encoded_payload}.{encoded_signature}"
 
 
-def verify_access_token(token: str) -> Optional[Dict[str, Any]]:
+def verify_access_token(token: str) -> dict[str, Any] | None:
     try:
         if settings.ENVIRONMENT in ("production", "staging") or not settings.ALLOW_DEV_STATIC_JWT_SECRET:
             # Production/staging must validate RS256 tokens against Keycloak JWKS (never static shared secret)
@@ -91,7 +92,7 @@ def verify_access_token(token: str) -> Optional[Dict[str, Any]]:
         if header.get("typ") != "JWT":
             return None
 
-        signing_input = f"{encoded_header}.{encoded_payload}".encode("utf-8")
+        signing_input = f"{encoded_header}.{encoded_payload}".encode()
         expected_sig = hmac.new(settings.SECRET_KEY.encode("utf-8"), signing_input, hashlib.sha256).digest()
         actual_sig = _base64url_decode(encoded_signature)
 

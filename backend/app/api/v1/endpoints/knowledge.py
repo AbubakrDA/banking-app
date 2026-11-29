@@ -1,13 +1,13 @@
 import uuid
-from typing import List, Optional
-from fastapi import APIRouter, Depends, HTTPException, status, Request
-from sqlalchemy.ext.asyncio import AsyncSession
+
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
+from app.core.auth import AuthenticatedUser, get_current_user, require_roles
 from app.core.database import get_db
-from app.core.auth import get_current_user, require_roles, AuthenticatedUser
-from app.models.knowledge import KBCollection, KBDocument, KBChunk
+from app.models.knowledge import KBChunk, KBCollection, KBDocument
 from app.schemas.envelope import APIResponse
 from app.schemas.knowledge import (
     CollectionCreate,
@@ -50,12 +50,12 @@ async def create_collection(
     )
 
 
-@router.get("/collections", response_model=APIResponse[List[CollectionRead]])
+@router.get("/collections", response_model=APIResponse[list[CollectionRead]])
 async def list_collections(
     request: Request,
     current_user: AuthenticatedUser = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
-) -> APIResponse[List[CollectionRead]]:
+) -> APIResponse[list[CollectionRead]]:
     query = (
         select(KBCollection)
         .where(KBCollection.tenant_id == current_user.tenant_id)
@@ -145,13 +145,13 @@ async def create_document(
     )
 
 
-@router.get("/documents", response_model=APIResponse[List[KBDocumentRead]])
+@router.get("/documents", response_model=APIResponse[list[KBDocumentRead]])
 async def list_documents(
     request: Request,
-    collection_id: Optional[str] = None,
+    collection_id: str | None = None,
     current_user: AuthenticatedUser = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
-) -> APIResponse[List[KBDocumentRead]]:
+) -> APIResponse[list[KBDocumentRead]]:
     query = (
         select(KBDocument)
         .options(selectinload(KBDocument.chunks))

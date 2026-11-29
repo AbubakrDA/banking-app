@@ -1,18 +1,19 @@
-import io
 import csv
+import io
 import uuid
-from datetime import datetime, timezone
-from typing import Optional, Dict, Any, List
-from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select, func
+from datetime import UTC, datetime
+from typing import Any
 
-from app.models.enterprise import TenantBranding, AuditLog, TenantSecurityPolicy, ModelRoutingConfig
+from sqlalchemy import func, select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.models.enterprise import AuditLog, ModelRoutingConfig, TenantBranding, TenantSecurityPolicy
 from app.models.user import User
 from app.schemas.enterprise import (
-    TenantBrandingUpdate,
+    ModelRoutingConfigUpdate,
     SecurityPostureResponse,
     SessionRevokeResponse,
-    ModelRoutingConfigUpdate,
+    TenantBrandingUpdate,
 )
 
 
@@ -36,13 +37,13 @@ class EnterpriseAdminService:
         event_type: str,
         target_resource: str,
         status: str = "SUCCESS",
-        ip_address: Optional[str] = "127.0.0.1",
-        user_agent: Optional[str] = "BankingAIPlatform-Client/1.0",
-        details: Optional[Dict[str, Any]] = None,
-        db: Optional[AsyncSession] = None,
+        ip_address: str | None = "127.0.0.1",
+        user_agent: str | None = "BankingAIPlatform-Client/1.0",
+        details: dict[str, Any] | None = None,
+        db: AsyncSession | None = None,
     ) -> AuditLog:
         """Record an immutable, tamper-evident chained audit trail event."""
-        now_iso = datetime.now(timezone.utc).isoformat()
+        now_iso = datetime.now(UTC).isoformat()
         prev_hash = "0" * 64
         if db:
             latest_res = await db.execute(
@@ -87,7 +88,7 @@ class EnterpriseAdminService:
         return entry
 
     @classmethod
-    async def verify_audit_chain(cls, tenant_id: str, db: AsyncSession) -> Dict[str, Any]:
+    async def verify_audit_chain(cls, tenant_id: str, db: AsyncSession) -> dict[str, Any]:
         """Verify cryptographic prev_hash and event_hash integrity across all tenant audit logs."""
         res = await db.execute(
             select(AuditLog)
@@ -205,7 +206,7 @@ class EnterpriseAdminService:
             .limit(1)
         )
         last_event = audit_res.scalar_one_or_none()
-        last_ts = last_event.created_at.isoformat() if last_event else datetime.now(timezone.utc).isoformat()
+        last_ts = last_event.created_at.isoformat() if last_event else datetime.now(UTC).isoformat()
 
         # Count blocked threat events
         threat_res = await db.execute(
@@ -231,7 +232,7 @@ class EnterpriseAdminService:
 
     @classmethod
     async def revoke_user_sessions(
-        cls, tenant_id: str, user_id: str, admin_user: User, reason: Optional[str], db: AsyncSession
+        cls, tenant_id: str, user_id: str, admin_user: User, reason: str | None, db: AsyncSession
     ) -> SessionRevokeResponse:
         """Revoke all active sessions for a staff member."""
         await cls.record_audit_event(
@@ -249,12 +250,12 @@ class EnterpriseAdminService:
         return SessionRevokeResponse(
             user_id=user_id,
             revoked_sessions_count=1,
-            revoked_at=datetime.now(timezone.utc).isoformat(),
+            revoked_at=datetime.now(UTC).isoformat(),
             message=f"All active authentication sessions for user '{user_id}' have been revoked.",
         )
 
     @classmethod
-    def export_audit_logs_to_csv(cls, logs: List[AuditLog]) -> str:
+    def export_audit_logs_to_csv(cls, logs: list[AuditLog]) -> str:
         """Export list of audit logs to compliant CSV text."""
         output = io.StringIO()
         writer = csv.writer(output)

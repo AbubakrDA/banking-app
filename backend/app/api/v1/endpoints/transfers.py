@@ -1,28 +1,34 @@
-from typing import List, Optional
+
 from fastapi import APIRouter, Depends, Header, HTTPException, Request, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.auth import (
+    STAFF_ROLES,
+    AuthenticatedUser,
+    get_staff_access_reason,
+    require_roles,
+    require_surface,
+)
 from app.core.config import settings
 from app.core.database import get_db
 from app.core.mfa import get_mfa_provider
-from app.core.auth import AuthenticatedUser, require_roles, require_surface, get_staff_access_reason, STAFF_ROLES
 from app.models.banking import BankTransfer
-from app.schemas.envelope import APIResponse
 from app.schemas.banking import BankTransferRead, TransferCreateRequest
-from app.services.banking.service import BankingService, AccessDeniedError
+from app.schemas.envelope import APIResponse
+from app.services.banking.service import AccessDeniedError, BankingService
 
 router = APIRouter()
 
 
-@router.get("", response_model=APIResponse[List[BankTransferRead]])
+@router.get("", response_model=APIResponse[list[BankTransferRead]])
 async def list_transfers(
     request: Request,
     _surface: AuthenticatedUser = Depends(require_surface("both")),
     current_user: AuthenticatedUser = Depends(require_roles("customer", "employee", "risk_officer", "admin")),
-    reason: Optional[str] = Depends(get_staff_access_reason),
+    reason: str | None = Depends(get_staff_access_reason),
     db: AsyncSession = Depends(get_db),
-) -> APIResponse[List[BankTransferRead]]:
+) -> APIResponse[list[BankTransferRead]]:
     stmt = select(BankTransfer).where(BankTransfer.tenant_id == current_user.tenant_id)
     if current_user.role == "customer":
         stmt = stmt.where(BankTransfer.customer_id == current_user.user_id)
@@ -61,8 +67,8 @@ async def list_transfers(
 async def create_transfer(
     payload: TransferCreateRequest,
     request: Request,
-    x_idempotency_key: Optional[str] = Header(default=None, alias="Idempotency-Key"),
-    x_mfa_code: Optional[str] = Header(default=None, alias="X-MFA-Code"),
+    x_idempotency_key: str | None = Header(default=None, alias="Idempotency-Key"),
+    x_mfa_code: str | None = Header(default=None, alias="X-MFA-Code"),
     _surface: AuthenticatedUser = Depends(require_surface("customer")),
     current_user: AuthenticatedUser = Depends(require_roles("customer")),
     db: AsyncSession = Depends(get_db),
