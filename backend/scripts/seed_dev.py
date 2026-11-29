@@ -15,12 +15,12 @@ from app.models.user import User
 from app.services.banking.mock_bank import MockBankingAPI
 
 DEV_USERS = [
-    ("cust_user_01", "customer@conversabank.test", "Layla Al-Mansoor", "customer"),
-    ("emp_user_01", "employee@conversabank.test", "Tariq Branch Officer", "employee"),
-    ("risk_user_01", "risk@conversabank.test", "Nadia Risk Officer", "risk_officer"),
-    ("admin_user_01", "admin@conversabank.test", "Alex Chen", "admin"),
-    ("hr_user_01", "hr@conversabank.test", "Salma HR Lead", "hr"),
-    ("mkt_user_01", "marketing@conversabank.test", "Kareem Marketing", "marketing"),
+    ("cust_user_01", "customer@conversabank.example.com", "Layla Al-Mansoor", "customer"),
+    ("emp_user_01", "employee@conversabank.example.com", "Tariq Branch Officer", "employee"),
+    ("risk_user_01", "risk@conversabank.example.com", "Nadia Risk Officer", "risk_officer"),
+    ("admin_user_01", "admin@conversabank.example.com", "Alex Chen", "admin"),
+    ("hr_user_01", "hr@conversabank.example.com", "Salma HR Lead", "hr"),
+    ("mkt_user_01", "marketing@conversabank.example.com", "Kareem Marketing", "marketing"),
 ]
 
 
