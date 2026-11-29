@@ -105,3 +105,38 @@
   - `npm.cmd run typecheck`: passed (`@banking/customer-app` and `@banking/staff-app` `tsc --noEmit`).
   - `npm.cmd test`: passed (`@banking/customer-app` 3 passed, `@banking/staff-app` 3 passed).
   - `npm.cmd run build`: passed (`@banking/customer-app` built in 1.12s, `@banking/staff-app` built in 1.54s).
+
+## 2026-11-29 Browser Verification Run (`banking/browser-check-2026-11-29` in `D:\banking-browser`, from `51a63f5`)
+1. **Step 1 — Backend (`check_env.py`, `alembic upgrade head`, `uvicorn`):** **PASSED**
+   - `python scripts/check_env.py`: `ENV CHECK PASSED`
+   - `python -m alembic upgrade head` / `current`: `020_add_missing_is_active_columns (head)`
+   - `python -m uvicorn app.main:app --host 127.0.0.1 --port 8000`: `Uvicorn running on http://127.0.0.1:8000`
+2. **Step 2 — Health (`curl.exe -s http://127.0.0.1:8000/api/v1/health`):** **PASSED**
+   - Response: `{"success":true,"data":{"status":"healthy","service":"BankingAIPlatform Backend Core","version":"0.1.0","environment":"development","components":{"database":{"status":"healthy","details":"PostgreSQL connected"},"redis":{"status":"healthy","details":"Broker configured"}}},"error":null,...}`
+3. **Step 3 — Frontend (`npm ci && npm run dev`):** **PARTIAL / WORKAROUND**
+   - `npm.cmd ci`: `added 188 packages, and audited 192 packages in 7s` (exit 0).
+   - `npm.cmd run dev` at repo root: **FAILED** (`npm error Missing script: "dev"`).
+   - Starting workspaces individually (`npm.cmd run dev --workspace=@banking/customer-app` and `--workspace=@banking/staff-app`): **PASSED**
+     - Customer app: `http://localhost:3000/` (`VITE v6.4.6 ready in 1266 ms`)
+     - Staff app: `http://localhost:3001/` (`VITE v6.4.6 ready in 605 ms`)
+4. **Step 4 — Open Staff & Customer Apps in Browser:** **BLOCKED** (with `curl` fallback)
+   - `chrome_devtools` MCP error:
+     ```text
+     Could not connect to Chrome. Check if Chrome is running and remote debugging is enabled by going to chrome://inspect/#remote-debugging.
+     Cause: Could not find DevToolsActivePort for chrome at C:\Users\Abo Sajid\AppData\Local\Google\Chrome\User Data\DevToolsActivePort
+     Cause: ENOENT: no such file or directory, open 'C:\Users\Abo Sajid\AppData\Local\Google\Chrome\User Data\DevToolsActivePort'
+     ```
+   - `curl.exe -i -s http://localhost:3000/`: `HTTP/1.1 200 OK`, `Content-Type: text/html`, `<title>ConversaBank Customer</title>`, `<div id="root"></div>`, `<script type="module" src="/src/main.tsx"></script>`.
+   - `curl.exe -i -s http://localhost:3001/`: `HTTP/1.1 200 OK`, `Content-Type: text/html`, `<title>ConversaBank Staff Operations</title>`, `<div id="root"></div>`, `<script type="module" src="/src/main.tsx"></script>`.
+5. **Step 5 — Seed Logins (`backend/scripts/seed_dev.py`):** **PARTIAL / WORKAROUND** (API verified; UI screens **BLOCKED** by Chrome DevTools)
+   - `python scripts/seed_dev.py` from `backend/` without `PYTHONPATH`: **FAILED** (`ModuleNotFoundError: No module named 'app'`).
+   - With `PYTHONPATH=.` and `APP_ENV=development`: **PASSED** (`Seeded 6 dev users and banking data for tenant 'tenant_enterprise_01'.`).
+   - API login (`POST /api/v1/auth/login`) for all 6 `@conversabank.example.com` roles (`customer`, `employee`, `risk_officer`, `admin`, `hr`, `marketing`): HTTP 200, `ok=True`.
+6. **Step 6 — Organization Setup (`deployment_mode`):** **PARTIAL** (API verified; UI selection **BLOCKED** by Chrome DevTools)
+   - `PATCH /api/v1/tenants/settings` (`{"deployment_mode": "docker"}` as `admin`): HTTP 200, `"deployment_mode":"docker"`.
+   - `GET /api/v1/audit?limit=3`: HTTP 200, `ORG_DEPLOYMENT_MODE_UPDATED`, `actor_id="admin_user_01"`, `prev_hash="0000...0000"`, `event_hash="57160bd357f1537e7ec147d5c3d442c11999bf4b9e8e872acb7232a8f2d6bb10"`.
+7. **Step 7 — Audit Verify (`GET /api/v1/audit/verify`):** **PASSED**
+   - HTTP 200: `{"success":true,"data":{"valid":true,"checked_count":1,"broken_at_id":null},...}`.
+8. **Automated Checks (after removing temporary `.env` and `local.db`):**
+   - `python -m ruff check app --statistics`: exit 0 (`0` errors).
+   - `python -m pytest -q -rs`: `45 passed, 1 skipped in 2.16s` (`test_postgres_rls_cross_tenant_isolation` skipped on SQLite). Tenant isolation is NOT enforced at the database layer on SQLite.
