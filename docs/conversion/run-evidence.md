@@ -64,3 +64,8 @@
 5. Browser check (staff and customer apps) — **UNTESTED** (`BLOCKED`: Docker not installed on host)
 6. Organization setup deployment-mode E2E check — **UNTESTED** (`BLOCKED`: Docker not installed on host)
 7. `docker compose down` — **UNTESTED** (`BLOCKED`: Docker not installed on host)
+
+## Correction: 2026-11-29 Docker E2E (`banking/verify-2026-11-29` in `D:\banking-final`)
+- **Precondition (`docker info`):** `BLOCKED` — `docker : The term 'docker' is not recognized as the name of a cmdlet, function, script file, or operable program.`
+- **Part 1 — Live PostgreSQL 16 RLS (`test_postgres_rls_cross_tenant_isolation`):** `UNVERIFIED` (`BLOCKED`: Docker is not installed on this host, so `pgvector/pgvector:pg16` could not be started and `POSTGRES_TEST_URL` remained unset).
+- **Part 2 — Docker E2E (`docker.ps1`, `docker compose ps`, `alembic upgrade head`, `/api/v1/health`, browser check, org setup, `docker compose down`):** `BLOCKED` / `UNTESTED` (note: commit `ae01735` recorded these steps as `BLOCKED` / `UNTESTED` due to missing Docker; they remain `BLOCKED` / `UNTESTED` on this host and were not run).
