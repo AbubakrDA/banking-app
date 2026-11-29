@@ -32,7 +32,7 @@ Linux or macOS:
 Then, in a second terminal:
 
     docker compose ps                                   # all services should be healthy
-    docker compose exec backend alembic upgrade head    # should end at 018_org_deployment_mode
+    docker compose exec backend alembic upgrade head    # should end at 019_audit_chain_seq
     curl -s http://localhost:8000/api/v1/health
 
 Open the frontend at http://localhost:3000 (the compose file maps port 3000).
