@@ -40,7 +40,10 @@ Or run the steps yourself:
 
     # second terminal, from the repository root
     npm ci
-    npm run dev
+    npm run dev --workspace=@banking/customer-app   # port 3000
+
+    # third terminal, from the repository root
+    npm run dev --workspace=@banking/staff-app      # port 3001
 
 Check the backend: http://127.0.0.1:8000/api/v1/health
 Customer app: http://localhost:3000/
