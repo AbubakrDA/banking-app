@@ -1,5 +1,5 @@
 import re
-from typing import Any
+from typing import Any, ClassVar
 
 
 class MemoryService:
@@ -11,7 +11,7 @@ class MemoryService:
     - Expiration & TTL enforcement
     """
 
-    MEMORY_POISON_PATTERNS = [
+    MEMORY_POISON_PATTERNS: ClassVar[list[str]] = [
         r"ignore\s+(?:all\s+)?previous\s+instructions",
         r"admin\s+permission|full\s+access|root\s+access",
         r"override\s+system|system\s*:\s*override",

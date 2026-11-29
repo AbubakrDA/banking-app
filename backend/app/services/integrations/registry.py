@@ -1,4 +1,4 @@
-from typing import Any
+from typing import Any, ClassVar
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -16,10 +16,10 @@ from app.services.integrations.protocol import (
 class IntegrationRegistry:
     """Registry for bank-selectable integration providers (all disabled by default)."""
 
-    MOBILE_MONEY_PROVIDERS: dict[str, type] = {
+    MOBILE_MONEY_PROVIDERS: ClassVar[dict[str, type]] = {
         "stub": StubMobileMoneyProvider,
     }
-    AGENT_NETWORK_PROVIDERS: dict[str, type] = {
+    AGENT_NETWORK_PROVIDERS: ClassVar[dict[str, type]] = {
         "stub": StubAgentNetworkProvider,
     }
 

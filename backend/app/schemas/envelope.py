@@ -1,9 +1,7 @@
 from datetime import UTC, datetime
-from typing import Any, Generic, TypeVar
+from typing import Any
 
 from pydantic import BaseModel, Field
-
-T = TypeVar("T")
 
 
 class ErrorDetail(BaseModel):
@@ -28,7 +26,7 @@ class PaginationMeta(BaseModel):
     has_prev: bool
 
 
-class APIResponse(BaseModel, Generic[T]):
+class APIResponse[T](BaseModel):
     success: bool = True
     data: T | None = None
     error: ErrorDetail | None = None
