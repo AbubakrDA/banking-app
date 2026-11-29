@@ -140,3 +140,27 @@
 8. **Automated Checks (after removing temporary `.env` and `local.db`):**
    - `python -m ruff check app --statistics`: exit 0 (`0` errors).
    - `python -m pytest -q -rs`: `45 passed, 1 skipped in 2.16s` (`test_postgres_rls_cross_tenant_isolation` skipped on SQLite). Tenant isolation is NOT enforced at the database layer on SQLite.
+
+## 2026-11-29 Screen Verification & Audit History Check (`banking/fix-ui-2026-11-29` in `D:\banking-fix-ui`)
+1. **Health Dialect Fix (`0de3493`):**
+   - Before (`tests/test_health_db_status.py`): `AssertionError: assert 'SQLite' in 'PostgreSQL connected'` (`1 failed, 1 passed`).
+   - After (`health.py` derives label from `db.get_bind().dialect.name`): `2 passed in 0.21s`; live `GET /api/v1/health` returned `"details":"SQLite connected"`.
+2. **Guide & Seed Script Fixes (`c63a32c`, `c746431`):**
+   - `docs/RUN_LOCALLY.md`: replaced root `npm run dev` with `npm run dev --workspace=@banking/customer-app` (port 3000) and `npm run dev --workspace=@banking/staff-app` (port 3001).
+   - `backend/scripts/seed_dev.py`: added `Path(__file__).resolve().parents[1]` to `sys.path`; running `python scripts/seed_dev.py` from `backend/` with no `PYTHONPATH` set succeeded (`Seeded 6 dev users and banking data for tenant 'tenant_enterprise_01'.`).
+3. **Audit Verify Over Real History (5 admin actions):**
+   - Performed 5 `PATCH /api/v1/tenants/settings` updates (`docker` -> `native` -> `cloud` -> `docker` -> `native`) as `admin@conversabank.example.com`: all HTTP 200 `ok=True`.
+   - `GET /api/v1/audit/verify`: `{"success":true,"data":{"valid":true,"checked_count":5,"broken_at_id":null},"error":null,"meta":{"timestamp":"2026-11-29T21:24:48.504259+00:00","request_id":"898db810-5c88-44fc-857b-911d03d85480","tenant_id":"tenant_enterprise_01","version":"v1"},"pagination":null}`.
+4. **Screen Verification (`docs/conversion/screens/` via Playwright headless Chromium):**
+   - Chrome DevTools MCP remained `BLOCKED` (`DevToolsActivePort` `ENOENT`); headless Chromium via Python `playwright` succeeded for all 8 screens:
+     - `docs/conversion/screens/customer-login.png`: "ConversaBank Customer Portal", top-right `العربية` toggle, `Email` / `Password` inputs, `Sign In` button.
+     - `docs/conversion/screens/customer-home.png` (`customer`): "Accounts & Balances" (`****1042` checking `$2,500.00`, `****2088` savings `€1,800.00`), "Recent Transactions" (6 items), "New Transfer" form, "Card Controls" (`****4412 (active)` + `Block Card`), "How is this deployed?" (`Docker` / `Native` / `Cloud`), "Bilingual AI Assistant".
+     - `docs/conversion/screens/staff-login.png`: "ConversaBank Staff Operations", `Staff session idle timeout: 10 minutes`, `العربية` toggle, `Email` / `Password` inputs, `Sign In` button.
+     - `docs/conversion/screens/staff-employee.png` (`employee`): "Search Customers" (`Written Access Reason (Required)`, `Customer name`, `Search Customers`).
+     - `docs/conversion/screens/staff-risk_officer.png` (`risk_officer`): "Search Customers", "How is this deployed?" (`Docker` / `Native` / `Cloud`), "Risk Alerts", "Approval Queue", "Audit Trail & Integrity" (`Verify Hash Chain` + audit log entries).
+     - `docs/conversion/screens/staff-admin.png` (`admin`): same as `risk_officer` plus `Save Deployment Mode` button under "How is this deployed?".
+     - `docs/conversion/screens/staff-hr.png` (`hr`): `Department Access: Policy & Operations Notices Only (No Account/Transaction Access)` and "Bank Policies" (`Retail Transfer & Card Security Policy (approved)`).
+     - `docs/conversion/screens/staff-marketing.png` (`marketing`): `Department Access: Policy & Operations Notices Only (No Account/Transaction Access)` and "Bank Policies" (`Retail Transfer & Card Security Policy (approved)`).
+5. **Automated Checks (after all edits, `.env` and `local.db` removed):**
+   - `python -m ruff check app --statistics`: exit `0` (`0` errors).
+   - `python -m pytest -q -rs`: `47 passed, 1 skipped in 2.14s` (`test_postgres_rls_cross_tenant_isolation` skipped on SQLite). Tenant isolation is NOT enforced at the SQLite database layer.
