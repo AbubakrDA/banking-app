@@ -211,3 +211,20 @@ Post-deletion verification:
 - Remaining banking/backup folders in `D:\`: `banking-app`, `banking-lint2`, `banking-sqlite`, `_backup_2026-11-29` (plus unrelated user folders).
 - `D:\banking-lint2` remains untouched (`M` on 4 files preserved).
 - `D:\_backup_2026-11-29` remains untouched (`banking-app-backup.bundle`, `banking-app-status.txt`, `banking-lint2-backup.bundle`, `banking-lint2-status.txt`, `banking-lint2-uncommitted.patch`).
+
+### Part 4b: Deletion of `D:\banking-lint2` (`2026-11-29T17:31:54+02:00` – `2026-11-29T17:31:55+02:00`)
+
+Approved by user after review of `docs/conversion/lint2-review.md` (`bdfe050`); all 5 `ask` hunks discarded (preserved in `D:\_backup_2026-11-29\banking-lint2-uncommitted.patch` and `banking-lint2-backup.bundle`).
+
+```text
+=== [2026-11-29T17:31:54+02:00] PRE-DELETION CHECKS FOR D:\banking-lint2 ===
+Process check: No external running process references banking-lint2.
+D:/_backup_2026-11-29/banking-lint2-backup.bundle is okay
+Patch exists: True
+remote.origin.url: https://github.com/AbubakrDA/banking-app
+status count: 4
+unpushed count: 2
+[2026-11-29T17:31:55+02:00] DELETED D:\banking-lint2 | exists_after=False
+```
+
+Remaining banking/backup folders in `D:\`: `banking-app`, `banking-sqlite`, `_backup_2026-11-29`.
