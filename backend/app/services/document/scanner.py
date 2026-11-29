@@ -66,7 +66,7 @@ class ClamAVScanner(MalwareScanner):
             if "FOUND" in decoded:
                 return False, f"ClamAV threat detected: {decoded}"
             return False, f"ClamAV unexpected response (fail-closed): {decoded}"
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001 - fail-closed malware scanner quarantines on any unexpected scanner or protocol error
             # Fail closed: unreachable scanner quarantines the upload
             return False, f"Malware scanner unreachable (fail-closed quarantine): {type(exc).__name__}"
 
