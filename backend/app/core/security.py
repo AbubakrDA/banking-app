@@ -113,5 +113,5 @@ def verify_access_token(token: str) -> dict[str, Any] | None:
             return None
 
         return payload
-    except Exception:
+    except Exception:  # noqa: BLE001 - fail-closed JWT boundary must return None on any malformed token
         return None
