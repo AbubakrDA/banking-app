@@ -1,4 +1,4 @@
-from typing import Any
+from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, Request
 from pydantic import BaseModel, Field
@@ -30,12 +30,12 @@ class BankingChatResponse(BaseModel):
 async def chat_turn(
     payload: BankingChatRequest,
     request: Request,
-    _surface: AuthenticatedUser = Depends(require_surface("both")),
-    current_user: AuthenticatedUser = Depends(
+    _surface: Annotated[AuthenticatedUser, Depends(require_surface("both"))],
+    current_user: Annotated[AuthenticatedUser, Depends(
         require_roles("customer", "employee", "risk_officer", "admin", "hr", "marketing")
-    ),
-    reason: str | None = Depends(get_staff_access_reason),
-    db: AsyncSession = Depends(get_db),
+    )],
+    reason: Annotated[str | None, Depends(get_staff_access_reason)],
+    db: Annotated[AsyncSession, Depends(get_db)],
 ) -> APIResponse[BankingChatResponse]:
     result = await BankingAIAgent.handle_message(
         db,

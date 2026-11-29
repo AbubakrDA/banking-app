@@ -1,5 +1,5 @@
 from datetime import datetime
-from typing import Any
+from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, Query, Request
 from pydantic import BaseModel, ConfigDict
@@ -38,10 +38,10 @@ class AuditChainVerifyResponse(BaseModel):
 @router.get("", response_model=APIResponse[list[AuditEntryRead]])
 async def list_audit_logs(
     request: Request,
-    limit: int = Query(100, ge=1, le=500),
-    _surface: AuthenticatedUser = Depends(require_surface("staff")),
-    current_user: AuthenticatedUser = Depends(require_roles("risk_officer", "admin")),
-    db: AsyncSession = Depends(get_db),
+    _surface: Annotated[AuthenticatedUser, Depends(require_surface("staff"))],
+    current_user: Annotated[AuthenticatedUser, Depends(require_roles("risk_officer", "admin"))],
+    db: Annotated[AsyncSession, Depends(get_db)],
+    limit: Annotated[int, Query(ge=1, le=500)] = 100,
 ) -> APIResponse[list[AuditEntryRead]]:
     res = await db.execute(
         select(AuditLog)
@@ -60,9 +60,9 @@ async def list_audit_logs(
 @router.get("/verify", response_model=APIResponse[AuditChainVerifyResponse])
 async def verify_audit_chain(
     request: Request,
-    _surface: AuthenticatedUser = Depends(require_surface("staff")),
-    current_user: AuthenticatedUser = Depends(require_roles("risk_officer", "admin")),
-    db: AsyncSession = Depends(get_db),
+    _surface: Annotated[AuthenticatedUser, Depends(require_surface("staff"))],
+    current_user: Annotated[AuthenticatedUser, Depends(require_roles("risk_officer", "admin"))],
+    db: Annotated[AsyncSession, Depends(get_db)],
 ) -> APIResponse[AuditChainVerifyResponse]:
     res = await db.execute(
         select(AuditLog)

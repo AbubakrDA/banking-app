@@ -1,3 +1,5 @@
+from typing import Annotated
+
 from fastapi import APIRouter, Depends, Query, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -25,8 +27,8 @@ router = APIRouter()
 @router.get("/status", response_model=APIResponse[BackupStatusResponse])
 async def get_backup_status(
     request: Request,
-    current_user: AuthenticatedUser = Depends(get_current_user),
-    db: AsyncSession = Depends(get_db),
+    current_user: Annotated[AuthenticatedUser, Depends(get_current_user)],
+    db: Annotated[AsyncSession, Depends(get_db)],
 ) -> APIResponse[BackupStatusResponse]:
     """Retrieve live backup health, RPO/RTO compliance metrics, and next scheduled backup window."""
     status_data = await BackupEngineService.get_backup_status(db, current_user.tenant_id)
@@ -41,8 +43,8 @@ async def get_backup_status(
 async def trigger_backup(
     backup_in: BackupTriggerRequest,
     request: Request,
-    current_user: AuthenticatedUser = Depends(require_roles("owner", "admin")),
-    db: AsyncSession = Depends(get_db),
+    current_user: Annotated[AuthenticatedUser, Depends(require_roles("owner", "admin"))],
+    db: Annotated[AsyncSession, Depends(get_db)],
 ) -> APIResponse[BackupRecordResponse]:
     """Manually trigger an encrypted database or system backup (Admin/Owner only)."""
     record = await BackupEngineService.create_backup(
@@ -81,10 +83,10 @@ async def trigger_backup(
 @router.get("/history", response_model=APIResponse[BackupListResponse])
 async def get_backup_history(
     request: Request,
-    limit: int = Query(20, ge=1, le=100),
-    offset: int = Query(0, ge=0),
-    current_user: AuthenticatedUser = Depends(get_current_user),
-    db: AsyncSession = Depends(get_db),
+    current_user: Annotated[AuthenticatedUser, Depends(get_current_user)],
+    db: Annotated[AsyncSession, Depends(get_db)],
+    limit: Annotated[int, Query(ge=1, le=100)] = 20,
+    offset: Annotated[int, Query(ge=0)] = 0,
 ) -> APIResponse[BackupListResponse]:
     """Retrieve historical backup catalog with checksum verification and retention metadata."""
     history = await BackupEngineService.get_backup_history(
@@ -104,8 +106,8 @@ async def get_backup_history(
 async def execute_restore_drill(
     drill_in: RestoreDrillRequest,
     request: Request,
-    current_user: AuthenticatedUser = Depends(require_roles("owner", "admin")),
-    db: AsyncSession = Depends(get_db),
+    current_user: Annotated[AuthenticatedUser, Depends(require_roles("owner", "admin"))],
+    db: Annotated[AsyncSession, Depends(get_db)],
 ) -> APIResponse[RestoreDrillResponse]:
     """Execute automated non-destructive restore verification drill in isolated sandbox (Admin/Owner only)."""
     drill = await BackupEngineService.execute_restore_drill(
@@ -144,10 +146,10 @@ async def execute_restore_drill(
 @router.get("/drills", response_model=APIResponse[DrillListResponse])
 async def get_drill_history(
     request: Request,
-    limit: int = Query(20, ge=1, le=100),
-    offset: int = Query(0, ge=0),
-    current_user: AuthenticatedUser = Depends(get_current_user),
-    db: AsyncSession = Depends(get_db),
+    current_user: Annotated[AuthenticatedUser, Depends(get_current_user)],
+    db: Annotated[AsyncSession, Depends(get_db)],
+    limit: Annotated[int, Query(ge=1, le=100)] = 20,
+    offset: Annotated[int, Query(ge=0)] = 0,
 ) -> APIResponse[DrillListResponse]:
     """Retrieve historical automated restore drill validation logs."""
     history = await BackupEngineService.get_drill_history(
@@ -166,8 +168,8 @@ async def get_drill_history(
 @router.get("/retention-policy", response_model=APIResponse[RetentionPolicyResponse])
 async def get_retention_policy(
     request: Request,
-    current_user: AuthenticatedUser = Depends(get_current_user),
-    db: AsyncSession = Depends(get_db),
+    current_user: Annotated[AuthenticatedUser, Depends(get_current_user)],
+    db: Annotated[AsyncSession, Depends(get_db)],
 ) -> APIResponse[RetentionPolicyResponse]:
     """Retrieve Grandfather-Father-Son (GFS) backup retention schedule."""
     policy = await BackupEngineService.get_or_create_retention_policy(db, current_user.tenant_id)
@@ -182,8 +184,8 @@ async def get_retention_policy(
 async def update_retention_policy(
     policy_in: RetentionPolicyUpdate,
     request: Request,
-    current_user: AuthenticatedUser = Depends(require_roles("owner", "admin")),
-    db: AsyncSession = Depends(get_db),
+    current_user: Annotated[AuthenticatedUser, Depends(require_roles("owner", "admin"))],
+    db: Annotated[AsyncSession, Depends(get_db)],
 ) -> APIResponse[RetentionPolicyResponse]:
     """Update GFS backup retention parameters (Admin/Owner only)."""
     policy = await BackupEngineService.update_retention_policy(db, current_user.tenant_id, policy_in)
@@ -211,8 +213,8 @@ async def update_retention_policy(
 @router.post("/prune", response_model=APIResponse[PruneBackupsResponse])
 async def prune_expired_backups(
     request: Request,
-    current_user: AuthenticatedUser = Depends(require_roles("owner", "admin")),
-    db: AsyncSession = Depends(get_db),
+    current_user: Annotated[AuthenticatedUser, Depends(require_roles("owner", "admin"))],
+    db: Annotated[AsyncSession, Depends(get_db)],
 ) -> APIResponse[PruneBackupsResponse]:
     """Prune expired backup archives past retention date (Admin/Owner only)."""
     res = await BackupEngineService.prune_expired_backups(db)

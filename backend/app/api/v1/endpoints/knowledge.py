@@ -1,4 +1,5 @@
 import uuid
+from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy import select
@@ -29,8 +30,8 @@ router = APIRouter()
 async def create_collection(
     col_in: CollectionCreate,
     request: Request,
-    current_user: AuthenticatedUser = Depends(require_roles("owner", "admin", "agent")),
-    db: AsyncSession = Depends(get_db),
+    current_user: Annotated[AuthenticatedUser, Depends(require_roles("owner", "admin", "agent"))],
+    db: Annotated[AsyncSession, Depends(get_db)],
 ) -> APIResponse[CollectionRead]:
     col = KBCollection(
         id=str(uuid.uuid4()),
@@ -53,8 +54,8 @@ async def create_collection(
 @router.get("/collections", response_model=APIResponse[list[CollectionRead]])
 async def list_collections(
     request: Request,
-    current_user: AuthenticatedUser = Depends(get_current_user),
-    db: AsyncSession = Depends(get_db),
+    current_user: Annotated[AuthenticatedUser, Depends(get_current_user)],
+    db: Annotated[AsyncSession, Depends(get_db)],
 ) -> APIResponse[list[CollectionRead]]:
     query = (
         select(KBCollection)
@@ -76,8 +77,8 @@ async def list_collections(
 async def create_document(
     doc_in: KBDocumentCreate,
     request: Request,
-    current_user: AuthenticatedUser = Depends(require_roles("owner", "admin", "agent")),
-    db: AsyncSession = Depends(get_db),
+    current_user: Annotated[AuthenticatedUser, Depends(require_roles("owner", "admin", "agent"))],
+    db: Annotated[AsyncSession, Depends(get_db)],
 ) -> APIResponse[KBDocumentRead]:
     # 1. Verify collection exists in tenant
     col_res = await db.execute(
@@ -148,9 +149,9 @@ async def create_document(
 @router.get("/documents", response_model=APIResponse[list[KBDocumentRead]])
 async def list_documents(
     request: Request,
+    current_user: Annotated[AuthenticatedUser, Depends(get_current_user)],
+    db: Annotated[AsyncSession, Depends(get_db)],
     collection_id: str | None = None,
-    current_user: AuthenticatedUser = Depends(get_current_user),
-    db: AsyncSession = Depends(get_db),
 ) -> APIResponse[list[KBDocumentRead]]:
     query = (
         select(KBDocument)
@@ -176,8 +177,8 @@ async def list_documents(
 async def get_document(
     document_id: str,
     request: Request,
-    current_user: AuthenticatedUser = Depends(get_current_user),
-    db: AsyncSession = Depends(get_db),
+    current_user: Annotated[AuthenticatedUser, Depends(get_current_user)],
+    db: Annotated[AsyncSession, Depends(get_db)],
 ) -> APIResponse[KBDocumentRead]:
     query = (
         select(KBDocument)
@@ -203,8 +204,8 @@ async def get_document(
 async def delete_document(
     document_id: str,
     request: Request,
-    current_user: AuthenticatedUser = Depends(require_roles("owner", "admin", "agent")),
-    db: AsyncSession = Depends(get_db),
+    current_user: Annotated[AuthenticatedUser, Depends(require_roles("owner", "admin", "agent"))],
+    db: Annotated[AsyncSession, Depends(get_db)],
 ) -> APIResponse[dict]:
     query = select(KBDocument).where(
         KBDocument.id == document_id,
@@ -232,8 +233,8 @@ async def delete_document(
 async def query_knowledge_base(
     query_in: RAGQueryRequest,
     request: Request,
-    current_user: AuthenticatedUser = Depends(get_current_user),
-    db: AsyncSession = Depends(get_db),
+    current_user: Annotated[AuthenticatedUser, Depends(get_current_user)],
+    db: Annotated[AsyncSession, Depends(get_db)],
 ) -> APIResponse[RAGQueryResponse]:
     # 1. Fetch candidate chunks for tenant
     stmt = (

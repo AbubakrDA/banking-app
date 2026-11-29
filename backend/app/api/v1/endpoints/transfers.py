@@ -1,3 +1,4 @@
+from typing import Annotated
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Request, status
 from sqlalchemy import select
@@ -24,10 +25,10 @@ router = APIRouter()
 @router.get("", response_model=APIResponse[list[BankTransferRead]])
 async def list_transfers(
     request: Request,
-    _surface: AuthenticatedUser = Depends(require_surface("both")),
-    current_user: AuthenticatedUser = Depends(require_roles("customer", "employee", "risk_officer", "admin")),
-    reason: str | None = Depends(get_staff_access_reason),
-    db: AsyncSession = Depends(get_db),
+    _surface: Annotated[AuthenticatedUser, Depends(require_surface("both"))],
+    current_user: Annotated[AuthenticatedUser, Depends(require_roles("customer", "employee", "risk_officer", "admin"))],
+    reason: Annotated[str | None, Depends(get_staff_access_reason)],
+    db: Annotated[AsyncSession, Depends(get_db)],
 ) -> APIResponse[list[BankTransferRead]]:
     stmt = select(BankTransfer).where(BankTransfer.tenant_id == current_user.tenant_id)
     if current_user.role == "customer":
@@ -67,11 +68,11 @@ async def list_transfers(
 async def create_transfer(
     payload: TransferCreateRequest,
     request: Request,
-    x_idempotency_key: str | None = Header(default=None, alias="Idempotency-Key"),
-    x_mfa_code: str | None = Header(default=None, alias="X-MFA-Code"),
-    _surface: AuthenticatedUser = Depends(require_surface("customer")),
-    current_user: AuthenticatedUser = Depends(require_roles("customer")),
-    db: AsyncSession = Depends(get_db),
+    _surface: Annotated[AuthenticatedUser, Depends(require_surface("customer"))],
+    current_user: Annotated[AuthenticatedUser, Depends(require_roles("customer"))],
+    db: Annotated[AsyncSession, Depends(get_db)],
+    x_idempotency_key: Annotated[str | None, Header(alias="Idempotency-Key")] = None,
+    x_mfa_code: Annotated[str | None, Header(alias="X-MFA-Code")] = None,
 ) -> APIResponse[BankTransferRead]:
     if settings.ENABLE_MFA_VERIFICATION and payload.amount_minor >= settings.HIGH_RISK_TRANSFER_MINOR:
         mfa_ok = await get_mfa_provider(settings).verify(

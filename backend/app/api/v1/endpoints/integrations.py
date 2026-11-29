@@ -1,4 +1,4 @@
-from typing import Any
+from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, Request
 from pydantic import BaseModel, Field
@@ -28,8 +28,8 @@ class AgentCashInRequest(BaseModel):
 @router.get("/status", response_model=APIResponse[dict[str, Any]])
 async def integration_status(
     request: Request,
-    current_user: AuthenticatedUser = Depends(require_surface("staff")),
-    _role: AuthenticatedUser = Depends(require_roles("employee", "risk_officer", "admin")),
+    current_user: Annotated[AuthenticatedUser, Depends(require_surface("staff"))],
+    _role: Annotated[AuthenticatedUser, Depends(require_roles("employee", "risk_officer", "admin"))],
 ) -> APIResponse[dict[str, Any]]:
     return APIResponse.ok(
         data={
@@ -48,9 +48,9 @@ async def integration_status(
 async def mobile_money_payout(
     payload: MobileMoneyPayoutRequest,
     request: Request,
-    current_user: AuthenticatedUser = Depends(require_surface("both")),
-    _role: AuthenticatedUser = Depends(require_roles("customer", "employee", "admin")),
-    db: AsyncSession = Depends(get_db),
+    current_user: Annotated[AuthenticatedUser, Depends(require_surface("both"))],
+    _role: Annotated[AuthenticatedUser, Depends(require_roles("customer", "employee", "admin"))],
+    db: Annotated[AsyncSession, Depends(get_db)],
 ) -> APIResponse[dict[str, Any]]:
     res = await IntegrationRegistry.call_mobile_money_payout(
         db,
@@ -70,9 +70,9 @@ async def mobile_money_payout(
 async def agent_network_cash_in(
     payload: AgentCashInRequest,
     request: Request,
-    current_user: AuthenticatedUser = Depends(require_surface("staff")),
-    _role: AuthenticatedUser = Depends(require_roles("employee", "admin")),
-    db: AsyncSession = Depends(get_db),
+    current_user: Annotated[AuthenticatedUser, Depends(require_surface("staff"))],
+    _role: Annotated[AuthenticatedUser, Depends(require_roles("employee", "admin"))],
+    db: Annotated[AsyncSession, Depends(get_db)],
 ) -> APIResponse[dict[str, Any]]:
     res = await IntegrationRegistry.call_agent_network_cash_in(
         db,

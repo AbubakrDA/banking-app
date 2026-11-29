@@ -1,5 +1,6 @@
 import uuid
 from datetime import timedelta
+from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy import select
@@ -27,7 +28,7 @@ router = APIRouter()
 async def login(
     login_data: LoginRequest,
     request: Request,
-    db: AsyncSession = Depends(get_db),
+    db: Annotated[AsyncSession, Depends(get_db)],
 ) -> APIResponse[TokenResponse]:
     tenant_id = login_data.tenant_id or settings.DEFAULT_TENANT_ID
 
@@ -93,8 +94,8 @@ async def login(
 @router.get("/me", response_model=APIResponse[UserRead])
 async def get_current_user_profile(
     request: Request,
-    _surface: AuthenticatedUser = Depends(require_surface("both")),
-    current_user: AuthenticatedUser = Depends(require_roles(*BANKING_ROLES)),
+    _surface: Annotated[AuthenticatedUser, Depends(require_surface("both"))],
+    current_user: Annotated[AuthenticatedUser, Depends(require_roles(*BANKING_ROLES))],
 ) -> APIResponse[UserRead]:
     user_data = UserRead(
         id=current_user.id,
@@ -114,9 +115,9 @@ async def get_current_user_profile(
 @router.get("/users", response_model=APIResponse[list[UserRead]])
 async def list_tenant_users(
     request: Request,
-    _surface: AuthenticatedUser = Depends(require_surface("staff")),
-    current_user: AuthenticatedUser = Depends(require_roles("admin")),
-    db: AsyncSession = Depends(get_db),
+    _surface: Annotated[AuthenticatedUser, Depends(require_surface("staff"))],
+    current_user: Annotated[AuthenticatedUser, Depends(require_roles("admin"))],
+    db: Annotated[AsyncSession, Depends(get_db)],
 ) -> APIResponse[list[UserRead]]:
     # Strict Tenant Scoping: query only users belonging to caller's tenant_id
     result = await db.execute(
@@ -147,9 +148,9 @@ async def list_tenant_users(
 async def create_tenant_user(
     new_user: UserCreate,
     request: Request,
-    _surface: AuthenticatedUser = Depends(require_surface("staff")),
-    current_user: AuthenticatedUser = Depends(require_roles("admin")),
-    db: AsyncSession = Depends(get_db),
+    _surface: Annotated[AuthenticatedUser, Depends(require_surface("staff"))],
+    current_user: Annotated[AuthenticatedUser, Depends(require_roles("admin"))],
+    db: Annotated[AsyncSession, Depends(get_db)],
 ) -> APIResponse[UserRead]:
     # Check for duplicate email in this tenant
     existing = await db.execute(

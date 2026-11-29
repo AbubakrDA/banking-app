@@ -1,4 +1,5 @@
 import uuid
+from typing import Annotated
 
 from fastapi import (
     APIRouter,
@@ -35,11 +36,11 @@ MAX_FILE_SIZE_BYTES = 10 * 1024 * 1024  # 10 MB limit
 @router.post("/upload", response_model=APIResponse[DocumentUploadResponse])
 async def upload_document(
     request: Request,
-    file: UploadFile = File(...),
-    conversation_id: str | None = Form(None),
-    customer_id: str | None = Form(None),
-    current_user: AuthenticatedUser = Depends(get_current_user),
-    db: AsyncSession = Depends(get_db),
+    file: Annotated[UploadFile, File(...)],
+    current_user: Annotated[AuthenticatedUser, Depends(get_current_user)],
+    db: Annotated[AsyncSession, Depends(get_db)],
+    conversation_id: Annotated[str | None, Form()] = None,
+    customer_id: Annotated[str | None, Form()] = None,
 ) -> APIResponse[DocumentUploadResponse]:
     # 1. Read file content
     content = await file.read()
@@ -144,10 +145,10 @@ async def upload_document(
 @router.get("", response_model=APIResponse[DocumentListResponse])
 async def list_documents(
     request: Request,
+    current_user: Annotated[AuthenticatedUser, Depends(get_current_user)],
+    db: Annotated[AsyncSession, Depends(get_db)],
     conversation_id: str | None = None,
     status_filter: str | None = None,
-    current_user: AuthenticatedUser = Depends(get_current_user),
-    db: AsyncSession = Depends(get_db),
 ) -> APIResponse[DocumentListResponse]:
     query = select(Document).where(Document.tenant_id == current_user.tenant_id)
     if conversation_id:
@@ -177,8 +178,8 @@ async def list_documents(
 async def get_document(
     document_id: str,
     request: Request,
-    current_user: AuthenticatedUser = Depends(get_current_user),
-    db: AsyncSession = Depends(get_db),
+    current_user: Annotated[AuthenticatedUser, Depends(get_current_user)],
+    db: Annotated[AsyncSession, Depends(get_db)],
 ) -> APIResponse[DocumentRead]:
     result = await db.execute(
         select(Document).where(Document.id == document_id, Document.tenant_id == current_user.tenant_id)
@@ -204,10 +205,10 @@ async def get_document(
 @router.get("/{document_id}/download")
 async def download_document(
     document_id: str,
+    current_user: Annotated[AuthenticatedUser | None, Depends(get_current_user)],
+    db: Annotated[AsyncSession, Depends(get_db)],
     expires: int | None = None,
     signature: str | None = None,
-    current_user: AuthenticatedUser | None = Depends(get_current_user),
-    db: AsyncSession = Depends(get_db),
 ) -> Response:
     # 1. Fetch document
     query = select(Document).where(Document.id == document_id)
@@ -258,8 +259,8 @@ async def download_document(
 async def delete_document(
     document_id: str,
     request: Request,
-    current_user: AuthenticatedUser = Depends(get_current_user),
-    db: AsyncSession = Depends(get_db),
+    current_user: Annotated[AuthenticatedUser, Depends(get_current_user)],
+    db: Annotated[AsyncSession, Depends(get_db)],
 ) -> APIResponse[dict]:
     result = await db.execute(
         select(Document).where(Document.id == document_id, Document.tenant_id == current_user.tenant_id)

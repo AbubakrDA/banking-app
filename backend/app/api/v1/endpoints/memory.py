@@ -1,6 +1,6 @@
 import uuid
 from datetime import UTC, datetime
-from typing import Any
+from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy import delete, select
@@ -26,8 +26,8 @@ router = APIRouter()
 async def create_memory(
     mem_in: MemoryCreate,
     request: Request,
-    current_user: AuthenticatedUser = Depends(require_roles("owner", "admin", "agent")),
-    db: AsyncSession = Depends(get_db),
+    current_user: Annotated[AuthenticatedUser, Depends(require_roles("owner", "admin", "agent"))],
+    db: Annotated[AsyncSession, Depends(get_db)],
 ) -> APIResponse[MemoryRead]:
     # 1. Verify customer exists in tenant
     cust_res = await db.execute(
@@ -86,9 +86,9 @@ async def create_memory(
 async def list_customer_memories(
     customer_id: str,
     request: Request,
+    current_user: Annotated[AuthenticatedUser, Depends(get_current_user)],
+    db: Annotated[AsyncSession, Depends(get_db)],
     memory_type: str | None = None,
-    current_user: AuthenticatedUser = Depends(get_current_user),
-    db: AsyncSession = Depends(get_db),
 ) -> APIResponse[list[MemoryRead]]:
     query = select(CustomerMemory).where(
         CustomerMemory.customer_id == customer_id,
@@ -122,8 +122,8 @@ async def list_customer_memories(
 async def get_customer_memory_context(
     customer_id: str,
     request: Request,
-    current_user: AuthenticatedUser = Depends(get_current_user),
-    db: AsyncSession = Depends(get_db),
+    current_user: Annotated[AuthenticatedUser, Depends(get_current_user)],
+    db: Annotated[AsyncSession, Depends(get_db)],
 ) -> APIResponse[CustomerMemoryContextResponse]:
     query = select(CustomerMemory).where(
         CustomerMemory.customer_id == customer_id,
@@ -179,8 +179,8 @@ async def get_customer_memory_context(
 async def delete_memory(
     memory_id: str,
     request: Request,
-    current_user: AuthenticatedUser = Depends(require_roles("owner", "admin", "agent")),
-    db: AsyncSession = Depends(get_db),
+    current_user: Annotated[AuthenticatedUser, Depends(require_roles("owner", "admin", "agent"))],
+    db: Annotated[AsyncSession, Depends(get_db)],
 ) -> APIResponse[dict]:
     query = select(CustomerMemory).where(
         CustomerMemory.id == memory_id,
@@ -208,8 +208,8 @@ async def delete_memory(
 async def purge_customer_memories(
     customer_id: str,
     request: Request,
-    current_user: AuthenticatedUser = Depends(require_roles("owner", "admin", "agent")),
-    db: AsyncSession = Depends(get_db),
+    current_user: Annotated[AuthenticatedUser, Depends(require_roles("owner", "admin", "agent"))],
+    db: Annotated[AsyncSession, Depends(get_db)],
 ) -> APIResponse[MemoryPurgeResponse]:
     """
     GDPR Right to be Forgotten: Permanently deletes all memories across Working, Episodic,
