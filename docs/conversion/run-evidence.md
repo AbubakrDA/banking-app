@@ -82,3 +82,26 @@
 - **Step 6 — Automated Verification:**
   - `python -m ruff check app --statistics`: `0` errors (`All checks passed!`).
   - `python -m pytest -q -rs`: `45 passed, 1 skipped in 2.67s` (`SKIPPED [1] tests\test_rls_postgres_integration.py:25: Live PostgreSQL 16 + non-superuser role unavailable (POSTGRES_TEST_URL unset)`).
+
+## 2026-11-29 SQLite Local Default Run (`banking/sqlite-local-2026-11-29` in `D:\banking-sqlite`)
+- **Migrations (`DATABASE_URL=sqlite+aiosqlite:///./local.db`):**
+  - `001_initial_multi_tenant_baseline.py` and `015_drop_support_desk_tables.py` gated PostgreSQL-only `vector` extension and `CASCADE` clauses on `dialect.name == "postgresql"`.
+  - Added `020_add_missing_is_active_columns.py` after `PATCH /api/v1/tenants/settings` hit `sqlite3.OperationalError: no such column: audit_logs.is_active` (affecting 12 `BaseModel` tables whose migrations omitted `is_active`).
+  - `python -m alembic upgrade head` and `python -m alembic current`: `020_add_missing_is_active_columns (head)`.
+- **Dev Seed (`backend/scripts/seed_dev.py`):**
+  - Refuses to run when `APP_ENV != development` (`EXIT=1`).
+  - Seeds `tenant_enterprise_01`, demo banking data, and 6 `@conversabank.example.com` dev accounts (`customer`, `employee`, `risk`, `admin`, `hr`, `marketing`).
+- **Live End-to-End Verification (Backend `127.0.0.1:8000`, Customer Vite `127.0.0.1:3000`, Staff Vite `127.0.0.1:3001`):**
+  - `GET /api/v1/health`: HTTP 200, `"status":"healthy"`.
+  - All 6 seeded logins (`@conversabank.example.com`): HTTP 200, `ok=True` with matching roles (`customer`, `employee`, `risk_officer`, `admin`, `hr`, `marketing`).
+  - `PATCH /api/v1/tenants/settings` (`{"deployment_mode": "docker"}` as `admin`): HTTP 200, `"deployment_mode":"docker"`.
+  - `GET /api/v1/audit?limit=3`: HTTP 200, `ORG_DEPLOYMENT_MODE_UPDATED` recorded with `prev_hash` (`0000...0000`) and `event_hash` (`8bead7f373da1b7a08cd70fff24fb26bfff3cc939e172f2ab3b4c04eaf80af98`).
+  - `GET /api/v1/audit/verify`: HTTP 200, `{"valid":true,"checked_count":1,"broken_at_id":null}`.
+  - `GET http://127.0.0.1:3000/` and `GET http://127.0.0.1:3001/`: HTTP 200.
+  - Visual browser rendering via Chrome DevTools: **BLOCKED** (`Could not find DevToolsActivePort for chrome at C:\Users\Abo Sajid\AppData\Local\Google\Chrome\User Data\DevToolsActivePort (ENOENT)`).
+- **Automated Verification (after all edits, with temporary `.env` and `local.db` removed):**
+  - `python -m ruff check app --statistics`: exit 0 (0 errors).
+  - `python -m pytest -q -rs`: `45 passed, 1 skipped in 2.65s` (`SKIPPED [1] tests\test_rls_postgres_integration.py:25: Skipped on SQLite / non-PostgreSQL: live PostgreSQL 16 + non-superuser role required (POSTGRES_TEST_URL unset or non-PostgreSQL)`). Note: tenant isolation is NOT enforced at the SQLite database layer.
+  - `npm.cmd run typecheck`: passed (`@banking/customer-app` and `@banking/staff-app` `tsc --noEmit`).
+  - `npm.cmd test`: passed (`@banking/customer-app` 3 passed, `@banking/staff-app` 3 passed).
+  - `npm.cmd run build`: passed (`@banking/customer-app` built in 1.12s, `@banking/staff-app` built in 1.54s).
