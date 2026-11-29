@@ -51,3 +51,16 @@
    ```
 3. `alembic upgrade head` in `backend/` — **UNTESTED** (blocked by missing PostgreSQL 16)
 4. Health & browser check — **UNTESTED**
+
+## 2026-11-29 Docker E2E Run (`banking/update-2026-11-29b` in `D:\banking-update3`)
+1. `powershell -ExecutionPolicy Bypass -File .\scripts\run\docker.ps1` — **BLOCKED**
+   ```text
+   Created .env from .env.example
+   & : The term 'docker' is not recognized as the name of a cmdlet, function, script file, or operable program.
+   ```
+2. `docker compose ps` — **UNTESTED** (`BLOCKED`: Docker not installed on host)
+3. `docker compose exec backend alembic upgrade head` — **UNTESTED** (`BLOCKED`: Docker not installed on host)
+4. `curl -s http://localhost:8000/api/v1/health` — **UNTESTED** (`BLOCKED`: Docker not installed on host)
+5. Browser check (staff and customer apps) — **UNTESTED** (`BLOCKED`: Docker not installed on host)
+6. Organization setup deployment-mode E2E check — **UNTESTED** (`BLOCKED`: Docker not installed on host)
+7. `docker compose down` — **UNTESTED** (`BLOCKED`: Docker not installed on host)
