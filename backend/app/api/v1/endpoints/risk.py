@@ -1,4 +1,4 @@
-from typing import Any
+from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, Request
 from pydantic import BaseModel, Field
@@ -23,9 +23,9 @@ class RiskAlertUpdateRequest(BaseModel):
 @router.get("/alerts", response_model=APIResponse[list[RiskAlertRead]])
 async def list_risk_alerts(
     request: Request,
-    _surface: AuthenticatedUser = Depends(require_surface("staff")),
-    current_user: AuthenticatedUser = Depends(require_roles("risk_officer", "admin")),
-    db: AsyncSession = Depends(get_db),
+    _surface: Annotated[AuthenticatedUser, Depends(require_surface("staff"))],
+    current_user: Annotated[AuthenticatedUser, Depends(require_roles("risk_officer", "admin"))],
+    db: Annotated[AsyncSession, Depends(get_db)],
 ) -> APIResponse[list[RiskAlertRead]]:
     res = await db.execute(
         select(RiskAlert)
@@ -53,9 +53,9 @@ async def update_risk_alert(
     alert_id: str,
     payload: RiskAlertUpdateRequest,
     request: Request,
-    _surface: AuthenticatedUser = Depends(require_surface("staff")),
-    current_user: AuthenticatedUser = Depends(require_roles("risk_officer", "admin")),
-    db: AsyncSession = Depends(get_db),
+    _surface: Annotated[AuthenticatedUser, Depends(require_surface("staff"))],
+    current_user: Annotated[AuthenticatedUser, Depends(require_roles("risk_officer", "admin"))],
+    db: Annotated[AsyncSession, Depends(get_db)],
 ) -> APIResponse[RiskAlertRead]:
     res = await db.execute(
         select(RiskAlert).where(
@@ -87,8 +87,8 @@ async def update_risk_alert(
 @router.get("/sanctions/status", response_model=APIResponse[dict[str, Any]])
 async def get_sanctions_status(
     request: Request,
-    _surface: AuthenticatedUser = Depends(require_surface("staff")),
-    current_user: AuthenticatedUser = Depends(require_roles("risk_officer", "admin")),
+    _surface: Annotated[AuthenticatedUser, Depends(require_surface("staff"))],
+    current_user: Annotated[AuthenticatedUser, Depends(require_roles("risk_officer", "admin"))],
 ) -> APIResponse[dict[str, Any]]:
     return APIResponse.ok(
         data={

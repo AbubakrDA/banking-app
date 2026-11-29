@@ -1,3 +1,4 @@
+from typing import Annotated
 
 from fastapi import APIRouter, Depends, Request
 from sqlalchemy import select
@@ -16,9 +17,9 @@ router = APIRouter()
 @router.get("", response_model=APIResponse[list[BankTransferRead]])
 async def list_pending_approvals(
     request: Request,
-    _surface: AuthenticatedUser = Depends(require_surface("staff")),
-    current_user: AuthenticatedUser = Depends(require_roles("risk_officer", "admin")),
-    db: AsyncSession = Depends(get_db),
+    _surface: Annotated[AuthenticatedUser, Depends(require_surface("staff"))],
+    current_user: Annotated[AuthenticatedUser, Depends(require_roles("risk_officer", "admin"))],
+    db: Annotated[AsyncSession, Depends(get_db)],
 ) -> APIResponse[list[BankTransferRead]]:
     res = await db.execute(
         select(BankTransfer)
@@ -48,10 +49,10 @@ async def list_pending_approvals(
 async def approve_transfer(
     transfer_id: str,
     request: Request,
+    _surface: Annotated[AuthenticatedUser, Depends(require_surface("staff"))],
+    current_user: Annotated[AuthenticatedUser, Depends(require_roles("admin"))],
+    db: Annotated[AsyncSession, Depends(get_db)],
     payload: ApprovalDecisionRequest | None = None,
-    _surface: AuthenticatedUser = Depends(require_surface("staff")),
-    current_user: AuthenticatedUser = Depends(require_roles("admin")),
-    db: AsyncSession = Depends(get_db),
 ) -> APIResponse[BankTransferRead]:
     transfer = await BankingService.decide_transfer_approval(
         db,
@@ -72,10 +73,10 @@ async def approve_transfer(
 async def reject_transfer(
     transfer_id: str,
     request: Request,
+    _surface: Annotated[AuthenticatedUser, Depends(require_surface("staff"))],
+    current_user: Annotated[AuthenticatedUser, Depends(require_roles("admin"))],
+    db: Annotated[AsyncSession, Depends(get_db)],
     payload: ApprovalDecisionRequest | None = None,
-    _surface: AuthenticatedUser = Depends(require_surface("staff")),
-    current_user: AuthenticatedUser = Depends(require_roles("admin")),
-    db: AsyncSession = Depends(get_db),
 ) -> APIResponse[BankTransferRead]:
     transfer = await BankingService.decide_transfer_approval(
         db,

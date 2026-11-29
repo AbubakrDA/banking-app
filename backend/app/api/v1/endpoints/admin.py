@@ -1,3 +1,4 @@
+from typing import Annotated
 
 from fastapi import APIRouter, Depends, Request
 from pydantic import BaseModel
@@ -24,9 +25,9 @@ class BankingSystemConfigRead(BaseModel):
 @router.get("/users", response_model=APIResponse[list[UserRead]])
 async def list_admin_users(
     request: Request,
-    _surface: AuthenticatedUser = Depends(require_surface("staff")),
-    current_user: AuthenticatedUser = Depends(require_roles("admin")),
-    db: AsyncSession = Depends(get_db),
+    _surface: Annotated[AuthenticatedUser, Depends(require_surface("staff"))],
+    current_user: Annotated[AuthenticatedUser, Depends(require_roles("admin"))],
+    db: Annotated[AsyncSession, Depends(get_db)],
 ) -> APIResponse[list[UserRead]]:
     res = await db.execute(
         select(User).where(User.tenant_id == current_user.tenant_id)
@@ -42,8 +43,8 @@ async def list_admin_users(
 @router.get("/config", response_model=APIResponse[BankingSystemConfigRead])
 async def get_admin_config(
     request: Request,
-    _surface: AuthenticatedUser = Depends(require_surface("staff")),
-    current_user: AuthenticatedUser = Depends(require_roles("admin")),
+    _surface: Annotated[AuthenticatedUser, Depends(require_surface("staff"))],
+    current_user: Annotated[AuthenticatedUser, Depends(require_roles("admin"))],
 ) -> APIResponse[BankingSystemConfigRead]:
     return APIResponse.ok(
         data=BankingSystemConfigRead(

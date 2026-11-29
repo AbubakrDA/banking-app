@@ -1,3 +1,4 @@
+from typing import Annotated
 
 from fastapi import APIRouter, Depends, Request
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -14,10 +15,10 @@ router = APIRouter()
 @router.get("", response_model=APIResponse[list[BankAccountRead]])
 async def list_accounts(
     request: Request,
-    _surface: AuthenticatedUser = Depends(require_surface("both")),
-    current_user: AuthenticatedUser = Depends(require_roles("customer", "employee", "risk_officer", "admin")),
-    reason: str | None = Depends(get_staff_access_reason),
-    db: AsyncSession = Depends(get_db),
+    _surface: Annotated[AuthenticatedUser, Depends(require_surface("both"))],
+    current_user: Annotated[AuthenticatedUser, Depends(require_roles("customer", "employee", "risk_officer", "admin"))],
+    reason: Annotated[str | None, Depends(get_staff_access_reason)],
+    db: Annotated[AsyncSession, Depends(get_db)],
 ) -> APIResponse[list[BankAccountRead]]:
     accounts = await BankingService.list_accounts(db, current_user, reason=reason)
     await db.commit()
@@ -32,10 +33,10 @@ async def list_accounts(
 async def get_account(
     account_id: str,
     request: Request,
-    _surface: AuthenticatedUser = Depends(require_surface("both")),
-    current_user: AuthenticatedUser = Depends(require_roles("customer", "employee", "risk_officer", "admin")),
-    reason: str | None = Depends(get_staff_access_reason),
-    db: AsyncSession = Depends(get_db),
+    _surface: Annotated[AuthenticatedUser, Depends(require_surface("both"))],
+    current_user: Annotated[AuthenticatedUser, Depends(require_roles("customer", "employee", "risk_officer", "admin"))],
+    reason: Annotated[str | None, Depends(get_staff_access_reason)],
+    db: Annotated[AsyncSession, Depends(get_db)],
 ) -> APIResponse[BankAccountRead]:
     account = await BankingService.get_account(db, current_user, account_id, reason=reason)
     await db.commit()

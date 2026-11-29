@@ -1,4 +1,5 @@
 from datetime import datetime
+from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query, Request
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -15,17 +16,17 @@ router = APIRouter()
 @router.get("", response_model=APIResponse[PaginatedTransactionsResponse])
 async def list_transactions(
     request: Request,
+    _surface: Annotated[AuthenticatedUser, Depends(require_surface("both"))],
+    current_user: Annotated[AuthenticatedUser, Depends(require_roles("customer", "employee", "risk_officer", "admin"))],
+    reason: Annotated[str | None, Depends(get_staff_access_reason)],
+    db: Annotated[AsyncSession, Depends(get_db)],
     account_id: str | None = None,
-    min_amount_minor: int | None = Query(None, ge=0),
-    max_amount_minor: int | None = Query(None, ge=0),
+    min_amount_minor: Annotated[int | None, Query(ge=0)] = None,
+    max_amount_minor: Annotated[int | None, Query(ge=0)] = None,
     start_date: datetime | None = None,
     end_date: datetime | None = None,
-    page: int = Query(1, ge=1),
-    page_size: int = Query(20, ge=1, le=100),
-    _surface: AuthenticatedUser = Depends(require_surface("both")),
-    current_user: AuthenticatedUser = Depends(require_roles("customer", "employee", "risk_officer", "admin")),
-    reason: str | None = Depends(get_staff_access_reason),
-    db: AsyncSession = Depends(get_db),
+    page: Annotated[int, Query(ge=1)] = 1,
+    page_size: Annotated[int, Query(ge=1, le=100)] = 20,
 ) -> APIResponse[PaginatedTransactionsResponse]:
     items, total = await BankingService.list_transactions(
         db,

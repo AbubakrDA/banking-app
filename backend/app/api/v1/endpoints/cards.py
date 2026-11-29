@@ -1,3 +1,4 @@
+from typing import Annotated
 
 from fastapi import APIRouter, Depends, Request
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -14,10 +15,10 @@ router = APIRouter()
 @router.get("", response_model=APIResponse[list[BankCardRead]])
 async def list_cards(
     request: Request,
-    _surface: AuthenticatedUser = Depends(require_surface("both")),
-    current_user: AuthenticatedUser = Depends(require_roles("customer", "employee", "risk_officer", "admin")),
-    reason: str | None = Depends(get_staff_access_reason),
-    db: AsyncSession = Depends(get_db),
+    _surface: Annotated[AuthenticatedUser, Depends(require_surface("both"))],
+    current_user: Annotated[AuthenticatedUser, Depends(require_roles("customer", "employee", "risk_officer", "admin"))],
+    reason: Annotated[str | None, Depends(get_staff_access_reason)],
+    db: Annotated[AsyncSession, Depends(get_db)],
 ) -> APIResponse[list[BankCardRead]]:
     cards = await BankingService.list_cards(db, current_user, reason=reason)
     await db.commit()
@@ -33,9 +34,9 @@ async def update_card_status(
     card_id: str,
     payload: CardStatusUpdateRequest,
     request: Request,
-    _surface: AuthenticatedUser = Depends(require_surface("customer")),
-    current_user: AuthenticatedUser = Depends(require_roles("customer")),
-    db: AsyncSession = Depends(get_db),
+    _surface: Annotated[AuthenticatedUser, Depends(require_surface("customer"))],
+    current_user: Annotated[AuthenticatedUser, Depends(require_roles("customer"))],
+    db: Annotated[AsyncSession, Depends(get_db)],
 ) -> APIResponse[BankCardRead]:
     card = await BankingService.update_card_status(db, current_user, card_id, payload.status)
     await db.commit()

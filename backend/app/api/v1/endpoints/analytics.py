@@ -1,6 +1,7 @@
 import json
 import uuid
 from datetime import UTC, datetime
+from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from sqlalchemy import select
@@ -30,8 +31,8 @@ router = APIRouter()
 @router.get("/kpis", response_model=APIResponse[KPIDashboardResponse])
 async def get_kpis(
     request: Request,
-    current_user: AuthenticatedUser = Depends(get_current_user),
-    db: AsyncSession = Depends(get_db),
+    current_user: Annotated[AuthenticatedUser, Depends(get_current_user)],
+    db: Annotated[AsyncSession, Depends(get_db)],
 ) -> APIResponse[KPIDashboardResponse]:
     """Retrieve live aggregated KPI metrics for the tenant."""
     data = await AdminIntelligenceService.get_kpi_dashboard(current_user.tenant_id, db)
@@ -45,10 +46,10 @@ async def get_kpis(
 @router.get("/insights", response_model=APIResponse[list[AIInsightRead]])
 async def list_insights(
     request: Request,
+    current_user: Annotated[AuthenticatedUser, Depends(get_current_user)],
+    db: Annotated[AsyncSession, Depends(get_db)],
     domain: str | None = None,
     evidence_tier: str | None = None,
-    current_user: AuthenticatedUser = Depends(get_current_user),
-    db: AsyncSession = Depends(get_db),
 ) -> APIResponse[list[AIInsightRead]]:
     """List AI Insights for the tenant."""
     query = select(AIInsight).where(AIInsight.tenant_id == current_user.tenant_id)
@@ -71,8 +72,8 @@ async def list_insights(
 @router.post("/insights/generate", response_model=APIResponse[list[AIInsightRead]])
 async def generate_insights(
     request: Request,
-    current_user: AuthenticatedUser = Depends(require_roles("owner", "admin")),
-    db: AsyncSession = Depends(get_db),
+    current_user: Annotated[AuthenticatedUser, Depends(require_roles("owner", "admin"))],
+    db: Annotated[AsyncSession, Depends(get_db)],
 ) -> APIResponse[list[AIInsightRead]]:
     """Trigger real-time operational analysis and synthesize AI insights."""
     insights = await AdminIntelligenceService.generate_ai_insights(
@@ -93,8 +94,8 @@ async def acknowledge_insight(
     insight_id: str,
     ack: AIInsightAcknowledge,
     request: Request,
-    current_user: AuthenticatedUser = Depends(require_roles("owner", "admin")),
-    db: AsyncSession = Depends(get_db),
+    current_user: Annotated[AuthenticatedUser, Depends(require_roles("owner", "admin"))],
+    db: Annotated[AsyncSession, Depends(get_db)],
 ) -> APIResponse[AIInsightRead]:
     """Acknowledge or dismiss an AI insight."""
     res = await db.execute(
@@ -125,9 +126,9 @@ async def acknowledge_insight(
 @router.get("/organizational-memory", response_model=APIResponse[list[OrganizationalMemoryRead]])
 async def list_organizational_memory(
     request: Request,
+    current_user: Annotated[AuthenticatedUser, Depends(get_current_user)],
+    db: Annotated[AsyncSession, Depends(get_db)],
     category: str | None = None,
-    current_user: AuthenticatedUser = Depends(get_current_user),
-    db: AsyncSession = Depends(get_db),
 ) -> APIResponse[list[OrganizationalMemoryRead]]:
     """Retrieve organizational memory playbooks and historical resolutions."""
     query = select(OrganizationalMemoryEntry).where(
@@ -151,8 +152,8 @@ async def list_organizational_memory(
 async def create_organizational_memory(
     entry_in: OrganizationalMemoryCreate,
     request: Request,
-    current_user: AuthenticatedUser = Depends(require_roles("owner", "admin")),
-    db: AsyncSession = Depends(get_db),
+    current_user: Annotated[AuthenticatedUser, Depends(require_roles("owner", "admin"))],
+    db: Annotated[AsyncSession, Depends(get_db)],
 ) -> APIResponse[OrganizationalMemoryRead]:
     """Record a new organizational memory entry or operational playbook."""
     entry = OrganizationalMemoryEntry(
@@ -180,8 +181,8 @@ async def create_organizational_memory(
 async def query_copilot(
     query_in: CopilotQueryRequest,
     request: Request,
-    current_user: AuthenticatedUser = Depends(require_roles("owner", "admin")),
-    db: AsyncSession = Depends(get_db),
+    current_user: Annotated[AuthenticatedUser, Depends(require_roles("owner", "admin"))],
+    db: Annotated[AsyncSession, Depends(get_db)],
 ) -> APIResponse[CopilotQueryResponse]:
     """Ask Analytics Copilot an administrative analytics query (governed read-only)."""
     resp = await AdminIntelligenceService.query_analytics_copilot(
@@ -199,9 +200,9 @@ async def query_copilot(
 @router.get("/reports", response_model=APIResponse[list[ExecutiveReportRead]])
 async def list_reports(
     request: Request,
+    current_user: Annotated[AuthenticatedUser, Depends(get_current_user)],
+    db: Annotated[AsyncSession, Depends(get_db)],
     period_type: str | None = None,
-    current_user: AuthenticatedUser = Depends(get_current_user),
-    db: AsyncSession = Depends(get_db),
 ) -> APIResponse[list[ExecutiveReportRead]]:
     """List compiled executive intelligence reports."""
     query = select(ExecutiveReport).where(ExecutiveReport.tenant_id == current_user.tenant_id)
@@ -223,8 +224,8 @@ async def list_reports(
 async def generate_report(
     rep_in: ExecutiveReportCreate,
     request: Request,
-    current_user: AuthenticatedUser = Depends(require_roles("owner", "admin")),
-    db: AsyncSession = Depends(get_db),
+    current_user: Annotated[AuthenticatedUser, Depends(require_roles("owner", "admin"))],
+    db: Annotated[AsyncSession, Depends(get_db)],
 ) -> APIResponse[ExecutiveReportRead]:
     """Compile and persist an Executive Intelligence Report."""
     report = await AdminIntelligenceService.generate_executive_report(
@@ -246,9 +247,9 @@ async def generate_report(
 async def export_report(
     report_id: str,
     request: Request,
-    export_format: str = Query("json", alias="format", pattern="^(json|csv)$"),
-    current_user: AuthenticatedUser = Depends(get_current_user),
-    db: AsyncSession = Depends(get_db),
+    current_user: Annotated[AuthenticatedUser, Depends(get_current_user)],
+    db: Annotated[AsyncSession, Depends(get_db)],
+    export_format: Annotated[str, Query(alias="format", pattern="^(json|csv)$")] = "json",
 ) -> APIResponse[ExecutiveReportExportResponse]:
     """Export an executive report as structured JSON or CSV."""
     res = await db.execute(

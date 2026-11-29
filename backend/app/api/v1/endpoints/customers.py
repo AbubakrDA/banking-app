@@ -1,3 +1,4 @@
+from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query, Request
 from sqlalchemy import select
@@ -43,9 +44,9 @@ def _to_masked_customer(c: Customer) -> CustomerMaskedRead:
 @router.get("/me", response_model=APIResponse[CustomerMaskedRead])
 async def get_my_customer_profile(
     request: Request,
-    _surface: AuthenticatedUser = Depends(require_surface("customer")),
-    current_user: AuthenticatedUser = Depends(require_roles("customer")),
-    db: AsyncSession = Depends(get_db),
+    _surface: Annotated[AuthenticatedUser, Depends(require_surface("customer"))],
+    current_user: Annotated[AuthenticatedUser, Depends(require_roles("customer"))],
+    db: Annotated[AsyncSession, Depends(get_db)],
 ) -> APIResponse[CustomerMaskedRead]:
     res = await db.execute(
         select(Customer).where(
@@ -83,11 +84,11 @@ async def get_my_customer_profile(
 @router.get("/search", response_model=APIResponse[list[CustomerMaskedRead]])
 async def search_customers(
     request: Request,
-    q: str | None = Query(None, max_length=100),
-    _surface: AuthenticatedUser = Depends(require_surface("staff")),
-    current_user: AuthenticatedUser = Depends(require_roles("employee", "risk_officer", "admin")),
-    reason: str | None = Depends(get_staff_access_reason),
-    db: AsyncSession = Depends(get_db),
+    _surface: Annotated[AuthenticatedUser, Depends(require_surface("staff"))],
+    current_user: Annotated[AuthenticatedUser, Depends(require_roles("employee", "risk_officer", "admin"))],
+    reason: Annotated[str | None, Depends(get_staff_access_reason)],
+    db: Annotated[AsyncSession, Depends(get_db)],
+    q: Annotated[str | None, Query(max_length=100)] = None,
 ) -> APIResponse[list[CustomerMaskedRead]]:
     if not reason or not reason.strip():
         await BankingService.record_audit(
