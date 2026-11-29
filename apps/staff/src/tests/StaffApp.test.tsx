@@ -93,6 +93,9 @@ describe('Staff Operations App', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Sign In' }));
 
     await waitFor(() => expect(screen.getByText('No active risk alerts.')).toBeInTheDocument());
+    expect(screen.getByText('How is this deployed?')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('radio', { name: /Cloud/i }));
+    expect(screen.getByRole('status')).toHaveTextContent('Cloud deployment is not configured yet.');
     fireEvent.click(screen.getByRole('button', { name: 'Search Customers' }));
     expect(screen.getByRole('alert')).toHaveTextContent('Written access reason is required.');
   });
