@@ -2,6 +2,7 @@ import base64
 import hashlib
 import hmac
 import json
+import logging
 import time
 from datetime import timedelta
 from typing import Any
@@ -20,7 +21,8 @@ def verify_password(plain_password: str, hashed_password: str) -> bool:
         salt, expected_hex = hashed_password.split("$", 1)
         key = hashlib.pbkdf2_hmac("sha256", plain_password.encode("utf-8"), salt.encode("utf-8"), 100000)
         return hmac.compare_digest(key.hex(), expected_hex)
-    except Exception:
+    except (ValueError, TypeError, AttributeError, UnicodeEncodeError) as exc:
+        logging.getLogger(__name__).warning("Password verification failed: %s", type(exc).__name__)
         return False
 
 

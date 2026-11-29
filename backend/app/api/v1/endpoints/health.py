@@ -1,7 +1,9 @@
+import logging
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Request
 from sqlalchemy import text
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
@@ -23,7 +25,8 @@ async def health_check(
     try:
         await db.execute(text("SELECT 1"))
         components["database"] = ComponentStatus(status="healthy", details="PostgreSQL connected")
-    except Exception as e:
+    except (SQLAlchemyError, OSError, TimeoutError) as e:
+        logging.getLogger(__name__).warning("Health database check failed: %s", type(e).__name__)
         components["database"] = ComponentStatus(status="degraded", details=f"Database unready: {str(e)[:50]}")
 
     # 2. Redis check
