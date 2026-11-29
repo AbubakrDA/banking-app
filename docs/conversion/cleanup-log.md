@@ -132,6 +132,82 @@ banking/update-2026-11-29b | f758257 | chore(lint): approve two fail-closed BLE0
 banking/verify-2026-11-29 | 3246152 | docs(e2e): record live RLS and Docker run results; correct earlier Docker claim
 ```
 
-### Part 4: Deletion Status
+### Part 4: Deletion Execution (`2026-11-29T15:44:06+02:00` – `2026-11-29T15:44:37+02:00`)
 
-Nothing has been deleted yet. Awaiting user confirmation of the deletion list in `docs/conversion/cleanup-plan.md`.
+Approved folders (8): `D:\banking-e2e`, `D:\banking-final`, `D:\banking-local`, `D:\banking-run`, `D:\banking-update`, `D:\banking-update2`, `D:\banking-update3`, `D:\banking-verify`.
+Not approved (untouched): `D:\banking-lint2`, `D:\_backup_2026-11-29`, `D:\banking-sqlite`, `D:\banking-app`, `D:\banking-app\banking-app`.
+
+Pre-deletion process check & per-folder verification output:
+```text
+=== PROCESS CHECK (excluding current PID 6288) ===
+No external running processes referencing any of the 8 approved folders.
+
+=== [2026-11-29T15:44:06+02:00] CHECKING D:\banking-e2e ===
+remote.origin.url: https://github.com/AbubakrDA/banking-app
+status count: 0
+unpushed count: 0
+HEAD: 8379060567d8575b9960866b6fceababe568afe8
+branch -r --contains HEAD:   origin/banking/e2e-2026-11-29,   origin/banking/run-guide-2026-11-29,   origin/banking/run-local-verified-2026-11-29,   origin/banking/sqlite-local-2026-11-29,   origin/banking/update-2026-11-29b,   origin/banking/verify-2026-11-29
+[2026-11-29T15:44:08+02:00] DELETED D:\banking-e2e | exists_after=False
+
+=== [2026-11-29T15:44:08+02:00] CHECKING D:\banking-final ===
+remote.origin.url: https://github.com/AbubakrDA/banking-app
+status count: 0
+unpushed count: 0
+HEAD: 32461529fe91e5ce78cdeb3aa55f0b7ea6cb0898
+branch -r --contains HEAD:   origin/banking/verify-2026-11-29
+[2026-11-29T15:44:12+02:00] DELETED D:\banking-final | exists_after=False
+
+=== [2026-11-29T15:44:12+02:00] CHECKING D:\banking-local ===
+remote.origin.url: https://github.com/AbubakrDA/banking-app
+status count: 0
+unpushed count: 0
+HEAD: 9413a484b76464f537a38d947a02492912e9229e
+branch -r --contains HEAD:   origin/banking/run-local-verified-2026-11-29,   origin/banking/sqlite-local-2026-11-29
+[2026-11-29T15:44:16+02:00] DELETED D:\banking-local | exists_after=False
+
+=== [2026-11-29T15:44:16+02:00] CHECKING D:\banking-run ===
+remote.origin.url: https://github.com/AbubakrDA/banking-app
+status count: 0
+unpushed count: 0
+HEAD: 66ed97645e64b1b25aab547981e7686a653cb3e3
+branch -r --contains HEAD:   origin/banking/e2e-2026-11-29,   origin/banking/run-guide-2026-11-29,   origin/banking/run-local-2026-11-29,   origin/banking/run-local-verified-2026-11-29,   origin/banking/sqlite-local-2026-11-29,   origin/banking/update-2026-11-29b,   origin/banking/verify-2026-11-29
+[2026-11-29T15:44:20+02:00] DELETED D:\banking-run | exists_after=False
+
+=== [2026-11-29T15:44:20+02:00] CHECKING D:\banking-update ===
+remote.origin.url: https://github.com/AbubakrDA/banking-app
+status count: 0
+unpushed count: 0
+HEAD: 36321e8ad93f946847611dd17b129a830c92eac8
+branch -r --contains HEAD:   origin/banking/e2e-2026-11-29,   origin/banking/lint-split-2026-11-29,   origin/banking/run-guide-2026-11-29,   origin/banking/run-local-2026-11-29,   origin/banking/run-local-verified-2026-11-29,   origin/banking/sqlite-local-2026-11-29,   origin/banking/update-2026-11-27,   origin/banking/update-2026-11-29b,   origin/banking/verify-2026-11-29
+[2026-11-29T15:44:25+02:00] DELETED D:\banking-update | exists_after=False
+
+=== [2026-11-29T15:44:25+02:00] CHECKING D:\banking-update2 ===
+remote.origin.url: https://github.com/AbubakrDA/banking-app
+status count: 0
+unpushed count: 0
+HEAD: bc6745e4a635b538a2db4c3bd07c8a5b8e67f949
+branch -r --contains HEAD:   origin/banking/e2e-2026-11-29,   origin/banking/lint-split-2026-11-29,   origin/banking/run-guide-2026-11-29,   origin/banking/run-local-2026-11-29,   origin/banking/run-local-verified-2026-11-29,   origin/banking/sqlite-local-2026-11-29,   origin/banking/update-2026-11-29b,   origin/banking/verify-2026-11-29
+[2026-11-29T15:44:28+02:00] DELETED D:\banking-update2 | exists_after=False
+
+=== [2026-11-29T15:44:28+02:00] CHECKING D:\banking-update3 ===
+remote.origin.url: https://github.com/AbubakrDA/banking-app
+status count: 0
+unpushed count: 0
+HEAD: ae01735e154af193a213386ab7ef4e670d6a1f1a
+branch -r --contains HEAD:   origin/banking/run-guide-2026-11-29,   origin/banking/run-local-verified-2026-11-29,   origin/banking/sqlite-local-2026-11-29,   origin/banking/update-2026-11-29b,   origin/banking/verify-2026-11-29
+[2026-11-29T15:44:32+02:00] DELETED D:\banking-update3 | exists_after=False
+
+=== [2026-11-29T15:44:32+02:00] CHECKING D:\banking-verify ===
+remote.origin.url: https://github.com/AbubakrDA/banking-app
+status count: 0
+unpushed count: 0
+HEAD: d93ebf51d6b37ae64a32b72f98e0da46e9d7cf4c
+branch -r --contains HEAD:   origin/banking/e2e-2026-11-29,   origin/banking/lint-split-2026-11-29,   origin/banking/run-guide-2026-11-29,   origin/banking/run-local-2026-11-29,   origin/banking/run-local-verified-2026-11-29,   origin/banking/sqlite-local-2026-11-29,   origin/banking/update-2026-11-27,   origin/banking/update-2026-11-29b,   origin/banking/verify-2026-11-29
+[2026-11-29T15:44:37+02:00] DELETED D:\banking-verify | exists_after=False
+```
+
+Post-deletion verification:
+- Remaining banking/backup folders in `D:\`: `banking-app`, `banking-lint2`, `banking-sqlite`, `_backup_2026-11-29` (plus unrelated user folders).
+- `D:\banking-lint2` remains untouched (`M` on 4 files preserved).
+- `D:\_backup_2026-11-29` remains untouched (`banking-app-backup.bundle`, `banking-app-status.txt`, `banking-lint2-backup.bundle`, `banking-lint2-status.txt`, `banking-lint2-uncommitted.patch`).
