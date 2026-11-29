@@ -1,6 +1,4 @@
-
-from typing import ClassVar
-
+from typing import Dict
 from app.services.optimisation.baseline import RuleBasedAllocationBaseline
 from app.services.optimisation.protocol import OptimisationProvider
 
@@ -8,7 +6,7 @@ from app.services.optimisation.protocol import OptimisationProvider
 class OptimisationRegistry:
     """Registry for pluggable OR solvers (defaults to deterministic rule-based baseline)."""
 
-    PROVIDERS: ClassVar[dict[str, type]] = {
+    PROVIDERS: Dict[str, type] = {
         "baseline": RuleBasedAllocationBaseline,
     }
 

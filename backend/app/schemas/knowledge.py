@@ -1,12 +1,11 @@
 from datetime import datetime
-from typing import Any
-
-from pydantic import BaseModel, ConfigDict, Field
+from typing import Optional, List, Dict, Any
+from pydantic import BaseModel, Field, ConfigDict
 
 
 class CollectionCreate(BaseModel):
     name: str = Field(min_length=1, max_length=255)
-    description: str | None = None
+    description: Optional[str] = None
     is_public: bool = True
 
 
@@ -16,7 +15,7 @@ class CollectionRead(BaseModel):
     id: str
     tenant_id: str
     name: str
-    description: str | None = None
+    description: Optional[str] = None
     is_public: bool
     created_at: datetime
 
@@ -26,8 +25,8 @@ class KBDocumentCreate(BaseModel):
     title: str = Field(min_length=1, max_length=255)
     content: str = Field(min_length=10, description="Raw document text to be chunked and indexed")
     source_type: str = Field(default="manual_entry")
-    source_url: str | None = None
-    doc_metadata: dict[str, Any] | None = Field(default_factory=dict)
+    source_url: Optional[str] = None
+    doc_metadata: Optional[Dict[str, Any]] = Field(default_factory=dict)
 
 
 class KBChunkRead(BaseModel):
@@ -37,7 +36,7 @@ class KBChunkRead(BaseModel):
     chunk_index: int
     content: str
     token_count: int
-    chunk_metadata: dict[str, Any] | None = Field(default_factory=dict)
+    chunk_metadata: Optional[Dict[str, Any]] = Field(default_factory=dict)
 
 
 class KBDocumentRead(BaseModel):
@@ -48,18 +47,18 @@ class KBDocumentRead(BaseModel):
     collection_id: str
     title: str
     source_type: str
-    source_url: str | None = None
+    source_url: Optional[str] = None
     version: int
     status: str
     chunk_count: int
-    doc_metadata: dict[str, Any] | None = Field(default_factory=dict)
-    chunks: list[KBChunkRead] | None = Field(default_factory=list)
+    doc_metadata: Optional[Dict[str, Any]] = Field(default_factory=dict)
+    chunks: Optional[List[KBChunkRead]] = Field(default_factory=list)
     created_at: datetime
 
 
 class RAGQueryRequest(BaseModel):
     query: str = Field(min_length=2, description="User search query")
-    collection_ids: list[str] | None = Field(default=None, description="Optional collection IDs to filter")
+    collection_ids: Optional[List[str]] = Field(default=None, description="Optional collection IDs to filter")
     top_k: int = Field(default=5, ge=1, le=20)
     alpha: float = Field(default=0.7, ge=0.0, le=1.0, description="Balance between vector (1.0) and keyword (0.0)")
 
@@ -71,10 +70,10 @@ class RAGSearchResult(BaseModel):
     collection_name: str
     content: str
     score: float
-    sources: dict[str, Any]
+    sources: Dict[str, Any]
 
 
 class RAGQueryResponse(BaseModel):
     query: str
-    results: list[RAGSearchResult]
+    results: List[RAGSearchResult]
     total_matched: int

@@ -1,19 +1,20 @@
-from datetime import UTC, datetime
-from typing import Any
-
+from typing import Generic, TypeVar, Optional, Any, Dict
 from pydantic import BaseModel, Field
+from datetime import datetime, timezone
+
+T = TypeVar("T")
 
 
 class ErrorDetail(BaseModel):
     code: str = Field(description="Machine-readable error code")
     message: str = Field(description="Human-readable error explanation")
-    details: dict[str, Any] | None = Field(default=None, description="Validation field errors or context")
+    details: Optional[Dict[str, Any]] = Field(default=None, description="Validation field errors or context")
 
 
 class ResponseMeta(BaseModel):
-    timestamp: str = Field(default_factory=lambda: datetime.now(UTC).isoformat())
-    request_id: str | None = None
-    tenant_id: str | None = None
+    timestamp: str = Field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
+    request_id: Optional[str] = None
+    tenant_id: Optional[str] = None
     version: str = "v1"
 
 
@@ -26,20 +27,20 @@ class PaginationMeta(BaseModel):
     has_prev: bool
 
 
-class APIResponse[T](BaseModel):
+class APIResponse(BaseModel, Generic[T]):
     success: bool = True
-    data: T | None = None
-    error: ErrorDetail | None = None
+    data: Optional[T] = None
+    error: Optional[ErrorDetail] = None
     meta: ResponseMeta = Field(default_factory=ResponseMeta)
-    pagination: PaginationMeta | None = None
+    pagination: Optional[PaginationMeta] = None
 
     @classmethod
     def ok(
         cls,
         data: T,
-        request_id: str | None = None,
-        tenant_id: str | None = None,
-        pagination: PaginationMeta | None = None,
+        request_id: Optional[str] = None,
+        tenant_id: Optional[str] = None,
+        pagination: Optional[PaginationMeta] = None,
     ) -> "APIResponse[T]":
         return cls(
             success=True,
@@ -53,9 +54,9 @@ class APIResponse[T](BaseModel):
         cls,
         code: str,
         message: str,
-        details: dict[str, Any] | None = None,
-        request_id: str | None = None,
-        tenant_id: str | None = None,
+        details: Optional[Dict[str, Any]] = None,
+        request_id: Optional[str] = None,
+        tenant_id: Optional[str] = None,
     ) -> "APIResponse[None]":
         return cls(
             success=False,

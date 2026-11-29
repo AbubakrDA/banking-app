@@ -1,10 +1,9 @@
-from typing import Any
-
+from typing import Dict, Any, List, Optional
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.auth import AuthenticatedUser
-from app.services.ai.intent import classify_intent_and_extract
 from app.services.ai.language import detect_language
+from app.services.ai.intent import classify_intent_and_extract
 from app.services.ai.prompt_guard import PromptGuard
 from app.services.ai.provider import LLMProvider, StubLLMProvider
 from app.services.ai.retrieval import PolicyRetrievalService
@@ -24,8 +23,8 @@ class BankingAIAgent:
         user: AuthenticatedUser,
         message: str,
         *,
-        staff_reason: str | None = None,
-    ) -> dict[str, Any]:
+        staff_reason: Optional[str] = None,
+    ) -> Dict[str, Any]:
         lang = detect_language(message)
         is_valid, err = PromptGuard.validate_user_input(message)
         if not is_valid:
@@ -50,8 +49,8 @@ class BankingAIAgent:
 
         classified = classify_intent_and_extract(message)
         intent = classified.intent
-        citations: list[dict[str, Any]] = []
-        tool_used: str | None = None
+        citations: List[Dict[str, Any]] = []
+        tool_used: Optional[str] = None
 
         if intent == "balance":
             tool_used = "get_balances"

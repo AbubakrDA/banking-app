@@ -1,22 +1,20 @@
 import hashlib
-from datetime import UTC, datetime
-from typing import Any
-
-from sqlalchemy import JSON, Boolean, Float, Integer, String, Text
+from datetime import datetime, timezone
+from typing import Optional, Dict, Any, List
+from sqlalchemy import String, Integer, Float, Text, Boolean, JSON
 from sqlalchemy.orm import Mapped, mapped_column
-
 from app.models.base import TenantScopedModel
 
 
 class TenantBranding(TenantScopedModel):
     __tablename__ = "tenant_brandings"
 
-    logo_url: Mapped[str | None] = mapped_column(String(512), nullable=True)
+    logo_url: Mapped[Optional[str]] = mapped_column(String(512), nullable=True)
     primary_color: Mapped[str] = mapped_column(String(32), default="#0B192C", nullable=False)
     accent_color: Mapped[str] = mapped_column(String(32), default="#1E3E62", nullable=False)
     font_family: Mapped[str] = mapped_column(String(64), default="Inter, sans-serif", nullable=False)
-    email_footer_text: Mapped[str | None] = mapped_column(Text, nullable=True)
-    custom_css_vars: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
+    email_footer_text: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    custom_css_vars: Mapped[Optional[Dict[str, Any]]] = mapped_column(JSON, nullable=True)
 
     def __init__(self, **kwargs: Any) -> None:
         kwargs.setdefault("primary_color", "#0B192C")
@@ -38,12 +36,12 @@ class AuditLog(TenantScopedModel):
         comment="LOGIN_SUCCESS | LOGIN_FAILED | ROLE_CHANGE | SETTINGS_UPDATE | TOOL_APPROVED | DATA_EXPORT | USER_INVITED",
     )
     target_resource: Mapped[str] = mapped_column(String(255), nullable=False)
-    ip_address: Mapped[str | None] = mapped_column(String(64), nullable=True)
-    user_agent: Mapped[str | None] = mapped_column(String(512), nullable=True)
+    ip_address: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
+    user_agent: Mapped[Optional[str]] = mapped_column(String(512), nullable=True)
     status: Mapped[str] = mapped_column(String(32), default="SUCCESS", nullable=False)
-    details: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
-    prev_hash: Mapped[str | None] = mapped_column(String(64), nullable=True)
-    hash_timestamp: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    details: Mapped[Optional[Dict[str, Any]]] = mapped_column(JSON, nullable=True)
+    prev_hash: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
+    hash_timestamp: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
     event_hash: Mapped[str] = mapped_column(String(64), nullable=False)
 
     @staticmethod
@@ -64,7 +62,7 @@ class AuditLog(TenantScopedModel):
         kwargs.setdefault("status", "SUCCESS")
         kwargs.setdefault("prev_hash", "0" * 64)
         if "hash_timestamp" not in kwargs or kwargs["hash_timestamp"] is None:
-            kwargs["hash_timestamp"] = datetime.now(UTC).isoformat()
+            kwargs["hash_timestamp"] = datetime.now(timezone.utc).isoformat()
         if "event_hash" not in kwargs:
             kwargs["event_hash"] = self.compute_event_hash(
                 prev_hash=kwargs["prev_hash"],
@@ -85,7 +83,7 @@ class TenantSecurityPolicy(TenantScopedModel):
     session_timeout_minutes: Mapped[int] = mapped_column(Integer, default=60, nullable=False)
     password_rotation_days: Mapped[int] = mapped_column(Integer, default=90, nullable=False)
     data_retention_days: Mapped[int] = mapped_column(Integer, default=365, nullable=False)
-    allowed_ip_ranges: Mapped[list[str] | None] = mapped_column(JSON, nullable=True)
+    allowed_ip_ranges: Mapped[Optional[List[str]]] = mapped_column(JSON, nullable=True)
 
     def __init__(self, **kwargs: Any) -> None:
         kwargs.setdefault("mfa_enforced", False)
@@ -102,7 +100,7 @@ class ModelRoutingConfig(TenantScopedModel):
     fallback_model: Mapped[str] = mapped_column(String(64), default="gemini-2.5-pro", nullable=False)
     temperature: Mapped[float] = mapped_column(Float, default=0.2, nullable=False)
     max_tokens: Mapped[int] = mapped_column(Integer, default=2048, nullable=False)
-    system_instructions_override: Mapped[str | None] = mapped_column(Text, nullable=True)
+    system_instructions_override: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
 
     def __init__(self, **kwargs: Any) -> None:
         kwargs.setdefault("default_model", "gemini-2.5-flash")

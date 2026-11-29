@@ -1,4 +1,4 @@
-from typing import Any, Protocol, runtime_checkable
+from typing import Protocol, Dict, Any, runtime_checkable
 
 
 @runtime_checkable
@@ -7,7 +7,7 @@ class SanctionsScreeningProvider(Protocol):
 
     provider_name: str
 
-    async def screen_transfer(self, *, tenant_id: str, transfer_reference: str, is_cross_border: bool) -> dict[str, Any]:
+    async def screen_transfer(self, *, tenant_id: str, transfer_reference: str, is_cross_border: bool) -> Dict[str, Any]:
         ...
 
 
@@ -16,7 +16,7 @@ class StubSanctionsScreeningProvider:
 
     provider_name = "stub"
 
-    async def screen_transfer(self, *, tenant_id: str, transfer_reference: str, is_cross_border: bool) -> dict[str, Any]:
+    async def screen_transfer(self, *, tenant_id: str, transfer_reference: str, is_cross_border: bool) -> Dict[str, Any]:
         return {
             "provider": self.provider_name,
             "cleared": not is_cross_border,

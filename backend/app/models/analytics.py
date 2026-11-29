@@ -1,9 +1,7 @@
 from datetime import datetime
-from typing import Any
-
-from sqlalchemy import JSON, Boolean, DateTime, Float, String, Text
+from typing import Optional, Dict, Any, List
+from sqlalchemy import String, Float, Text, Boolean, DateTime, JSON
 from sqlalchemy.orm import Mapped, mapped_column
-
 from app.models.base import TenantScopedModel
 
 
@@ -25,7 +23,7 @@ class AIInsight(TenantScopedModel):
         comment="PROVEN | PROBABLE | PLAUSIBLE | SPECULATIVE",
     )
     confidence_score: Mapped[float] = mapped_column(Float, default=0.85, nullable=False)
-    supporting_metrics: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
+    supporting_metrics: Mapped[Optional[Dict[str, Any]]] = mapped_column(JSON, nullable=True)
     actionable_recommendation: Mapped[str] = mapped_column(Text, nullable=False)
     priority: Mapped[str] = mapped_column(
         String(32),
@@ -34,8 +32,8 @@ class AIInsight(TenantScopedModel):
         comment="HIGH | MEDIUM | LOW",
     )
     is_acknowledged: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False, index=True)
-    acknowledged_by: Mapped[str | None] = mapped_column(String(64), nullable=True)
-    acknowledged_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    acknowledged_by: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
+    acknowledged_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
 
     def __init__(self, **kwargs: Any) -> None:
         kwargs.setdefault("domain", "operations")
@@ -57,9 +55,9 @@ class OrganizationalMemoryEntry(TenantScopedModel):
     )
     title: Mapped[str] = mapped_column(String(255), nullable=False, index=True)
     summary: Mapped[str] = mapped_column(Text, nullable=False)
-    key_findings: Mapped[list[str] | None] = mapped_column(JSON, nullable=True)
-    playbook_steps: Mapped[list[str] | None] = mapped_column(JSON, nullable=True)
-    tags: Mapped[list[str] | None] = mapped_column(JSON, nullable=True)
+    key_findings: Mapped[Optional[List[str]]] = mapped_column(JSON, nullable=True)
+    playbook_steps: Mapped[Optional[List[str]]] = mapped_column(JSON, nullable=True)
+    tags: Mapped[Optional[List[str]]] = mapped_column(JSON, nullable=True)
     status: Mapped[str] = mapped_column(
         String(32),
         default="active",
@@ -85,11 +83,11 @@ class ExecutiveReport(TenantScopedModel):
     title: Mapped[str] = mapped_column(String(255), nullable=False)
     period_start: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     period_end: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
-    kpis: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False)
-    insights_summary: Mapped[list[dict[str, Any]] | None] = mapped_column(JSON, nullable=True)
-    top_issues: Mapped[list[dict[str, Any]] | None] = mapped_column(JSON, nullable=True)
-    recommendations: Mapped[list[str] | None] = mapped_column(JSON, nullable=True)
-    generated_by: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    kpis: Mapped[Dict[str, Any]] = mapped_column(JSON, nullable=False)
+    insights_summary: Mapped[Optional[List[Dict[str, Any]]]] = mapped_column(JSON, nullable=True)
+    top_issues: Mapped[Optional[List[Dict[str, Any]]]] = mapped_column(JSON, nullable=True)
+    recommendations: Mapped[Optional[List[str]]] = mapped_column(JSON, nullable=True)
+    generated_by: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
 
     def __init__(self, **kwargs: Any) -> None:
         kwargs.setdefault("period_type", "weekly")

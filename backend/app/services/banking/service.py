@@ -1,20 +1,19 @@
 import uuid
-from datetime import UTC, datetime
-from typing import Any
-
+from datetime import datetime, timezone
+from typing import Optional, List, Dict, Any, Tuple
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.auth import STAFF_ROLES, AuthenticatedUser
+from app.core.auth import AuthenticatedUser, STAFF_ROLES
 from app.core.config import settings
 from app.models.banking import (
     BankAccount,
-    BankCard,
     BankTransaction,
     BankTransfer,
-    PolicyChunk,
-    PolicyDocument,
+    BankCard,
     RiskAlert,
+    PolicyDocument,
+    PolicyChunk,
 )
 from app.models.customer import Customer
 from app.services.banking.mock_bank import MockBankingAPI
@@ -37,7 +36,7 @@ class ConflictRuleError(Exception):
     pass
 
 
-def mask_email(email: str | None) -> str | None:
+def mask_email(email: Optional[str]) -> Optional[str]:
     if not email or "@" not in email:
         return None
     local, domain = email.split("@", 1)
@@ -61,7 +60,7 @@ class BankingService:
         event_type: str,
         target_resource: str,
         status: str,
-        details: dict[str, Any] | None = None,
+        details: Optional[Dict[str, Any]] = None,
     ) -> None:
         await EnterpriseAdminService.record_audit_event(
             tenant_id=user.tenant_id,
@@ -78,7 +77,7 @@ class BankingService:
     @classmethod
     async def resolve_customer_id_for_user(
         cls, db: AsyncSession, user: AuthenticatedUser
-    ) -> str | None:
+    ) -> Optional[str]:
         res = await db.execute(
             select(Customer.id).where(
                 Customer.tenant_id == user.tenant_id,
@@ -92,7 +91,7 @@ class BankingService:
         cls,
         db: AsyncSession,
         user: AuthenticatedUser,
-        reason: str | None,
+        reason: Optional[str],
         resource: str,
     ) -> str:
         if not reason or not reason.strip():
@@ -122,8 +121,8 @@ class BankingService:
         cls,
         db: AsyncSession,
         user: AuthenticatedUser,
-        reason: str | None = None,
-    ) -> list[BankAccount]:
+        reason: Optional[str] = None,
+    ) -> List[BankAccount]:
         if user.role == "customer":
             cid = await cls.resolve_customer_id_for_user(db, user)
             if not cid:
@@ -151,7 +150,7 @@ class BankingService:
         db: AsyncSession,
         user: AuthenticatedUser,
         account_id: str,
-        reason: str | None = None,
+        reason: Optional[str] = None,
     ) -> BankAccount:
         acct = await cls.bank_api.get_account(db, user.tenant_id, account_id)
         if not acct:
@@ -186,16 +185,16 @@ class BankingService:
         cls,
         db: AsyncSession,
         user: AuthenticatedUser,
-        account_id: str | None = None,
-        min_amount_minor: int | None = None,
-        max_amount_minor: int | None = None,
-        start_date: datetime | None = None,
-        end_date: datetime | None = None,
+        account_id: Optional[str] = None,
+        min_amount_minor: Optional[int] = None,
+        max_amount_minor: Optional[int] = None,
+        start_date: Optional[datetime] = None,
+        end_date: Optional[datetime] = None,
         page: int = 1,
         page_size: int = 20,
-        reason: str | None = None,
-    ) -> tuple[list[BankTransaction], int]:
-        customer_id: str | None = None
+        reason: Optional[str] = None,
+    ) -> Tuple[List[BankTransaction], int]:
+        customer_id: Optional[str] = None
         if user.role == "customer":
             customer_id = await cls.resolve_customer_id_for_user(db, user)
             if account_id:
@@ -236,8 +235,8 @@ class BankingService:
         to_account_id: str,
         amount_minor: int,
         currency: str,
-        reference: str | None = None,
-        idempotency_key: str | None = None,
+        reference: Optional[str] = None,
+        idempotency_key: Optional[str] = None,
         is_cross_border: bool = False,
     ) -> BankTransfer:
         if is_cross_border and (
@@ -335,7 +334,7 @@ class BankingService:
         else:
             src.balance_minor -= amount_minor
             dst.balance_minor += amount_minor
-            now = datetime.now(UTC)
+            now = datetime.now(timezone.utc)
             db.add_all(
                 [
                     BankTransaction(
@@ -379,7 +378,7 @@ class BankingService:
         approver: AuthenticatedUser,
         transfer_id: str,
         approve: bool,
-        reason: str | None = None,
+        reason: Optional[str] = None,
     ) -> BankTransfer:
         res = await db.execute(
             select(BankTransfer).where(
@@ -426,8 +425,8 @@ class BankingService:
 
     @classmethod
     async def list_cards(
-        cls, db: AsyncSession, user: AuthenticatedUser, reason: str | None = None
-    ) -> list[BankCard]:
+        cls, db: AsyncSession, user: AuthenticatedUser, reason: Optional[str] = None
+    ) -> List[BankCard]:
         if user.role == "customer":
             cid = await cls.resolve_customer_id_for_user(db, user)
             if not cid:
@@ -479,7 +478,7 @@ class BankingService:
         user: AuthenticatedUser,
         title: str,
         filename: str,
-        pages: list[str],
+        pages: List[str],
     ) -> PolicyDocument:
         pol = PolicyDocument(
             id=str(uuid.uuid4()),
@@ -516,7 +515,7 @@ class BankingService:
         user: AuthenticatedUser,
         policy_id: str,
         approve: bool,
-        reason: str | None = None,
+        reason: Optional[str] = None,
     ) -> PolicyDocument:
         res = await db.execute(
             select(PolicyDocument).where(

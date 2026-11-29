@@ -1,4 +1,4 @@
-
+from typing import Dict
 from pydantic import BaseModel, Field
 
 
@@ -12,4 +12,4 @@ class HealthCheckResponse(BaseModel):
     service: str = "BankingAIPlatform Backend Core"
     version: str = "0.1.0"
     environment: str = "development"
-    components: dict[str, ComponentStatus] = Field(default_factory=dict)
+    components: Dict[str, ComponentStatus] = Field(default_factory=dict)

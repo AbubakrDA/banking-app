@@ -1,20 +1,18 @@
-from typing import Any
-
-from sqlalchemy import JSON, String
+from typing import Optional, Dict, Any
+from sqlalchemy import String, JSON
 from sqlalchemy.orm import Mapped, mapped_column, relationship
-
 from app.models.base import TenantScopedModel
 
 
 class Customer(TenantScopedModel):
     __tablename__ = "customers"
 
-    external_id: Mapped[str | None] = mapped_column(String(128), index=True, nullable=True)
+    external_id: Mapped[Optional[str]] = mapped_column(String(128), index=True, nullable=True)
     name: Mapped[str] = mapped_column(String(255), nullable=False)
-    email: Mapped[str | None] = mapped_column(String(255), index=True, nullable=True)
-    phone: Mapped[str | None] = mapped_column(String(64), index=True, nullable=True)
+    email: Mapped[Optional[str]] = mapped_column(String(255), index=True, nullable=True)
+    phone: Mapped[Optional[str]] = mapped_column(String(64), index=True, nullable=True)
     tier: Mapped[str] = mapped_column(String(32), default="standard", nullable=False)
-    profile_metadata: Mapped[dict[str, Any] | None] = mapped_column(JSON, default=dict)
+    profile_metadata: Mapped[Optional[Dict[str, Any]]] = mapped_column(JSON, default=dict)
 
     conversations: Mapped[list["Conversation"]] = relationship(
         "Conversation",

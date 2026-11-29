@@ -1,9 +1,7 @@
 from datetime import datetime
-from typing import Any
-
-from sqlalchemy import JSON, Boolean, DateTime, Float, ForeignKey, String, Text
+from typing import Optional, Dict, Any
+from sqlalchemy import String, Float, Text, Boolean, DateTime, JSON, ForeignKey
 from sqlalchemy.orm import Mapped, mapped_column
-
 from app.models.base import TenantScopedModel
 
 
@@ -16,7 +14,7 @@ class CustomerMemory(TenantScopedModel):
         nullable=False,
         index=True,
     )
-    conversation_id: Mapped[str | None] = mapped_column(
+    conversation_id: Mapped[Optional[str]] = mapped_column(
         String(36),
         ForeignKey("conversations.id", ondelete="SET NULL"),
         nullable=True,
@@ -30,10 +28,10 @@ class CustomerMemory(TenantScopedModel):
     key: Mapped[str] = mapped_column(String(128), nullable=False, index=True)
     value: Mapped[str] = mapped_column(Text, nullable=False)
     confidence_score: Mapped[float] = mapped_column(Float, default=1.0, nullable=False)
-    provenance: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
-    expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    provenance: Mapped[Dict[str, Any]] = mapped_column(JSON, default=dict)
+    expires_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
     is_flagged: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
-    flag_reason: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    flag_reason: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
 
     def __init__(self, **kwargs: Any) -> None:

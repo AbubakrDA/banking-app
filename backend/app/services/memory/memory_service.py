@@ -1,5 +1,5 @@
 import re
-from typing import Any, ClassVar
+from typing import Tuple, Optional, Dict, Any, List
 
 
 class MemoryService:
@@ -11,7 +11,7 @@ class MemoryService:
     - Expiration & TTL enforcement
     """
 
-    MEMORY_POISON_PATTERNS: ClassVar[list[str]] = [
+    MEMORY_POISON_PATTERNS = [
         r"ignore\s+(?:all\s+)?previous\s+instructions",
         r"admin\s+permission|full\s+access|root\s+access",
         r"override\s+system|system\s*:\s*override",
@@ -21,7 +21,7 @@ class MemoryService:
     ]
 
     @classmethod
-    def validate_memory_content(cls, key: str, value: str) -> tuple[bool, str | None]:
+    def validate_memory_content(cls, key: str, value: str) -> Tuple[bool, Optional[str]]:
         combined = f"{key} {value}"
         for pattern in cls.MEMORY_POISON_PATTERNS:
             if re.search(pattern, combined, re.IGNORECASE):
@@ -31,9 +31,9 @@ class MemoryService:
     @classmethod
     def format_context_envelope(
         cls,
-        working_mem: dict[str, str],
-        episodic_mem: list[dict[str, Any]],
-        semantic_mem: dict[str, str],
+        working_mem: Dict[str, str],
+        episodic_mem: List[Dict[str, Any]],
+        semantic_mem: Dict[str, str],
     ) -> str:
         """
         Formats active memories into an untrusted XML envelope per GEMINI.md.

@@ -1,25 +1,24 @@
-from typing import Annotated
-
+from typing import List, Optional
 from fastapi import APIRouter, Depends, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.auth import AuthenticatedUser, get_staff_access_reason, require_roles, require_surface
 from app.core.database import get_db
-from app.schemas.banking import BankCardRead, CardStatusUpdateRequest
+from app.core.auth import AuthenticatedUser, require_roles, require_surface, get_staff_access_reason
 from app.schemas.envelope import APIResponse
+from app.schemas.banking import BankCardRead, CardStatusUpdateRequest
 from app.services.banking.service import BankingService
 
 router = APIRouter()
 
 
-@router.get("", response_model=APIResponse[list[BankCardRead]])
+@router.get("", response_model=APIResponse[List[BankCardRead]])
 async def list_cards(
     request: Request,
-    _surface: Annotated[AuthenticatedUser, Depends(require_surface("both"))],
-    current_user: Annotated[AuthenticatedUser, Depends(require_roles("customer", "employee", "risk_officer", "admin"))],
-    reason: Annotated[str | None, Depends(get_staff_access_reason)],
-    db: Annotated[AsyncSession, Depends(get_db)],
-) -> APIResponse[list[BankCardRead]]:
+    _surface: AuthenticatedUser = Depends(require_surface("both")),
+    current_user: AuthenticatedUser = Depends(require_roles("customer", "employee", "risk_officer", "admin")),
+    reason: Optional[str] = Depends(get_staff_access_reason),
+    db: AsyncSession = Depends(get_db),
+) -> APIResponse[List[BankCardRead]]:
     cards = await BankingService.list_cards(db, current_user, reason=reason)
     await db.commit()
     return APIResponse.ok(
@@ -34,9 +33,9 @@ async def update_card_status(
     card_id: str,
     payload: CardStatusUpdateRequest,
     request: Request,
-    _surface: Annotated[AuthenticatedUser, Depends(require_surface("customer"))],
-    current_user: Annotated[AuthenticatedUser, Depends(require_roles("customer"))],
-    db: Annotated[AsyncSession, Depends(get_db)],
+    _surface: AuthenticatedUser = Depends(require_surface("customer")),
+    current_user: AuthenticatedUser = Depends(require_roles("customer")),
+    db: AsyncSession = Depends(get_db),
 ) -> APIResponse[BankCardRead]:
     card = await BankingService.update_card_status(db, current_user, card_id, payload.status)
     await db.commit()

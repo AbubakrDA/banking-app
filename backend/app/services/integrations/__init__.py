@@ -1,19 +1,19 @@
 from app.services.integrations.protocol import (
-    AgentNetworkProvider,
     IntegrationNotConfiguredError,
     IntegrationProvider,
     MobileMoneyProvider,
-    StubAgentNetworkProvider,
+    AgentNetworkProvider,
     StubMobileMoneyProvider,
+    StubAgentNetworkProvider,
 )
 from app.services.integrations.registry import IntegrationRegistry
 
 __all__ = [
-    "AgentNetworkProvider",
     "IntegrationNotConfiguredError",
     "IntegrationProvider",
-    "IntegrationRegistry",
     "MobileMoneyProvider",
-    "StubAgentNetworkProvider",
+    "AgentNetworkProvider",
     "StubMobileMoneyProvider",
+    "StubAgentNetworkProvider",
+    "IntegrationRegistry",
 ]
