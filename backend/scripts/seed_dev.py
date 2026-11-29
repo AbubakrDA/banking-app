@@ -8,7 +8,7 @@ import uuid
 from sqlalchemy import select
 
 from app.core.config import settings
-from app.core.database import AsyncSessionLocal
+from app.core.database import async_session_maker
 from app.core.security import hash_password
 from app.models.tenant import OrganizationSettings, Tenant
 from app.models.user import User
@@ -33,7 +33,7 @@ async def seed() -> None:
     password = os.environ.get("DEV_SEED_PASSWORD") or "DevBankPass123!"
     tenant_id = settings.DEFAULT_TENANT_ID
 
-    async with AsyncSessionLocal() as db:
+    async with async_session_maker() as db:
         await MockBankingAPI().seed_dev_data(db, tenant_id)
 
         t_res = await db.execute(select(Tenant).where(Tenant.id == tenant_id))
