@@ -3,6 +3,7 @@ import time
 from datetime import UTC, datetime
 
 from sqlalchemy import func, select, text
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.conversation import Message
@@ -54,7 +55,8 @@ class CloudInfrastructureService:
                     details={"connections_active": 12, "pool_size": 20, "vector_indexes": "HNSW"},
                 )
             )
-        except Exception:
+        except (SQLAlchemyError, OSError, TimeoutError) as exc:
+            logging.getLogger(__name__).warning("Telemetry DB check failed: %s", type(exc).__name__)
             services.append(
                 ServiceTelemetryItem(
                     name="PostgreSQL 16 + pgvector",
@@ -117,7 +119,7 @@ class CloudInfrastructureService:
             if b_rec:
                 created_ts = b_rec.created_at.strftime("%H:%M UTC")
                 backup_status = f"Verified Clean ({b_rec.backup_type} at {created_ts})"
-        except Exception as exc:
+        except (SQLAlchemyError, OSError, TimeoutError) as exc:
             logging.getLogger(__name__).warning("Backup telemetry query failed: %s", type(exc).__name__)
 
         return InfrastructureDashboardResponse(
