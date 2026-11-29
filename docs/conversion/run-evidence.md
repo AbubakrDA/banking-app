@@ -28,3 +28,26 @@
   & : The term 'docker' is not recognized as the name of a cmdlet, function, script file, or operable program.
   ```
 - Full `docker compose up --build` startup is `UNTESTED` on this host.
+
+## 2026-11-29 E2E Run (`banking/e2e-2026-11-29` in `D:\banking-e2e`)
+
+### Option A: Docker
+1. `powershell -ExecutionPolicy Bypass -File .\scripts\run\docker.ps1` — **FAILED (`BLOCKED`)**
+   ```text
+   Created .env from .env.example
+   & : The term 'docker' is not recognized as the name of a cmdlet, function, script file, or operable program.
+   ```
+2. `docker compose ps` — **UNTESTED** (blocked by missing `docker` CLI)
+3. `docker compose exec backend alembic upgrade head` — **UNTESTED** (blocked by missing `docker` CLI)
+4. `curl -s http://localhost:8000/api/v1/health` — **UNTESTED** (blocked by missing `docker` CLI)
+5. Browser check (staff and customer apps) — **UNTESTED** (blocked by missing `docker` CLI)
+6. `docker compose down` — **UNTESTED**
+
+### Option B: Native
+1. `psql --version`, `redis-server --version` — **FAILED (`BLOCKED`)** (neither `psql` nor `redis-server` is installed on this host)
+2. `powershell -ExecutionPolicy Bypass -File .\scripts\run\native.ps1` — **FAILED (`BLOCKED`)**
+   ```text
+   D:\banking-e2e\scripts\run\native.ps1 : PostgreSQL 16 client tools (pg_isready) not found in PATH.
+   ```
+3. `alembic upgrade head` in `backend/` — **UNTESTED** (blocked by missing PostgreSQL 16)
+4. Health & browser check — **UNTESTED**
