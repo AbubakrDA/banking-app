@@ -30,7 +30,7 @@ def classify_intent_and_extract(text: str) -> ClassifiedIntent:
     m = _AMOUNT_RE.search(text)
     if m and any(k in low for k in ("transfer", "send", "pay", "حول", "تحويل", "ادفع", "$", "usd", "eur", "sdg")):
         raw_val = float(m.group(1))
-        entities["amount_minor"] = int(round(raw_val * 100))
+        entities["amount_minor"] = round(raw_val * 100)
         curr = (m.group(2) or "USD").upper()
         if curr == "دولار":
             curr = "USD"

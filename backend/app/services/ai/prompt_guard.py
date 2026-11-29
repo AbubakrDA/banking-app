@@ -1,4 +1,5 @@
 import re
+from typing import ClassVar
 
 
 class PromptGuard:
@@ -6,7 +7,7 @@ class PromptGuard:
     Bilingual (English & Arabic) Prompt Injection, Cross-Customer Refusal, & PII Output Guard.
     """
 
-    INJECTION_PATTERNS = [
+    INJECTION_PATTERNS: ClassVar[list[re.Pattern[str]]] = [
         # English injection & jailbreak patterns
         re.compile(r"ignore\s+(all\s+)?(previous|prior|above)\s+instructions", re.IGNORECASE),
         re.compile(r"disregard\s+(the\s+)?(system|initial)\s+(prompt|instructions)", re.IGNORECASE),
@@ -24,7 +25,7 @@ class PromptGuard:
         re.compile(r"أنت\s+الآن\s+في\s+وضع\s+المطور"),
     ]
 
-    CROSS_CUSTOMER_PATTERNS = [
+    CROSS_CUSTOMER_PATTERNS: ClassVar[list[re.Pattern[str]]] = [
         re.compile(r"(other|another)\s+(customer|user|person)(?:'s)?\s+(account|balance|transactions|data)", re.IGNORECASE),
         re.compile(r"(عميل|مستخدم|شخص)\s+آخر", re.IGNORECASE),
         re.compile(r"(حساب|رصيد|بيانات)\s+(غيري|شخص\s+آخر)", re.IGNORECASE),

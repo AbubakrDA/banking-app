@@ -1,3 +1,4 @@
+import logging
 import time
 from datetime import UTC, datetime
 
@@ -116,8 +117,8 @@ class CloudInfrastructureService:
             if b_rec:
                 created_ts = b_rec.created_at.strftime("%H:%M UTC")
                 backup_status = f"Verified Clean ({b_rec.backup_type} at {created_ts})"
-        except Exception:
-            pass
+        except Exception as exc:
+            logging.getLogger(__name__).warning("Backup telemetry query failed: %s", type(exc).__name__)
 
         return InfrastructureDashboardResponse(
             overall_status="Healthy",

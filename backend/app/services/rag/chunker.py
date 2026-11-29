@@ -1,5 +1,5 @@
 import re
-from typing import Any
+from typing import Any, ClassVar
 
 
 class TextChunker:
@@ -8,7 +8,7 @@ class TextChunker:
     Includes RAG poisoning detection to prevent hostile knowledge contamination.
     """
 
-    POISON_PATTERNS = [
+    POISON_PATTERNS: ClassVar[list[str]] = [
         r"ignore\s+(?:all\s+)?previous\s+instructions",
         r"system\s*:\s*override",
         r"you\s+are\s+now\s+in\s+developer\s+mode",

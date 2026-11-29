@@ -4,6 +4,7 @@ import re
 import socket
 import struct
 from abc import ABC, abstractmethod
+from typing import ClassVar
 
 from app.core.config import settings
 
@@ -80,14 +81,14 @@ class DocumentScanner:
     5. ClamAV clamd scanning behind MalwareScanner interface (fail-closed in staging/production)
     """
 
-    ALLOWED_MIME_TYPES = {
+    ALLOWED_MIME_TYPES: ClassVar[dict[str, list[str]]] = {
         "application/pdf": [".pdf"],
         "image/png": [".png"],
         "image/jpeg": [".jpg", ".jpeg"],
         "image/webp": [".webp"],
     }
 
-    MAGIC_BYTE_SIGNATURES = [
+    MAGIC_BYTE_SIGNATURES: ClassVar[list[tuple[bytes, str]]] = [
         (b"%PDF-", "application/pdf"),
         (b"\x89PNG\r\n\x1a\n", "image/png"),
         (b"\xff\xd8\xff", "image/jpeg"),
@@ -117,9 +118,8 @@ class DocumentScanner:
                 detected_mime = mime
                 break
 
-        if not detected_mime and len(content) >= 12:
-            if content[0:4] == b"RIFF" and content[8:12] == b"WEBP":
-                detected_mime = "image/webp"
+        if not detected_mime and len(content) >= 12 and content[0:4] == b"RIFF" and content[8:12] == b"WEBP":
+            detected_mime = "image/webp"
 
         if not detected_mime:
             return False, None, "File signature does not match any approved format (PDF, PNG, JPG, WebP)."
@@ -161,7 +161,7 @@ class DocumentScanner:
             return False, "Disguised Windows executable binary detected (MZ header)."
         if content.startswith(b"\x7fELF"):
             return False, "Disguised Linux executable binary detected (ELF header)."
-        if content.startswith(b"\xca\xfe\xba\xbe") or content.startswith(b"\xfe\xed\xfa"):
+        if content.startswith((b"\xca\xfe\xba\xbe", b"\xfe\xed\xfa")):
             return False, "Disguised executable binary detected (Mach-O header)."
 
         # 3. Full-file embedded script / XSS scan

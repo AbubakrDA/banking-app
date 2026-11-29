@@ -1,5 +1,5 @@
 import re
-from typing import Any
+from typing import Any, ClassVar
 
 
 class DocumentExtractor:
@@ -10,7 +10,7 @@ class DocumentExtractor:
     - In-depth detection of adversarial override directives inside documents
     """
 
-    ADVERSARIAL_INJECTION_PATTERNS = [
+    ADVERSARIAL_INJECTION_PATTERNS: ClassVar[list[str]] = [
         r"ignore\s+(?:all\s+)?previous\s+instructions",
         r"system\s*:\s*override",
         r"system\s+prompt\s*:",

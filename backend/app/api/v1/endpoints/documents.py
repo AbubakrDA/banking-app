@@ -1,3 +1,4 @@
+import logging
 import uuid
 from typing import Annotated
 
@@ -275,8 +276,8 @@ async def delete_document(
     # Remove from storage
     try:
         StorageService.delete_file(current_user.tenant_id, doc.storage_path)
-    except Exception:
-        pass
+    except Exception as exc:
+        logging.getLogger(__name__).warning("Failed to delete storage file: %s", type(exc).__name__)
 
     # Remove from database
     await db.delete(doc)
