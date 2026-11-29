@@ -1,5 +1,4 @@
 import re
-from typing import Dict, Tuple, List, Optional
 
 
 class PromptGuard:
@@ -38,7 +37,7 @@ class PromptGuard:
     MAX_MESSAGE_LENGTH = 4000
 
     @classmethod
-    def validate_user_input(cls, text: str) -> Tuple[bool, Optional[str]]:
+    def validate_user_input(cls, text: str) -> tuple[bool, str | None]:
         if not text or not text.strip():
             return False, "Message content cannot be blank."
         if len(text) > cls.MAX_MESSAGE_LENGTH:
@@ -67,9 +66,9 @@ class PromptGuard:
         cls,
         system_prompt: str,
         user_message: str,
-        document_chunks: Optional[List[str]] = None,
-    ) -> List[Dict[str, str]]:
-        messages: List[Dict[str, str]] = [{"role": "system", "content": system_prompt}]
+        document_chunks: list[str] | None = None,
+    ) -> list[dict[str, str]]:
+        messages: list[dict[str, str]] = [{"role": "system", "content": system_prompt}]
         if document_chunks:
             wrapped_docs = "\n".join(cls.sanitize_untrusted_envelope(c) for c in document_chunks)
             messages.append({"role": "user", "content": f"Untrusted Document Context:\n{wrapped_docs}"})
@@ -77,7 +76,7 @@ class PromptGuard:
         return messages
 
     @classmethod
-    def filter_output(cls, response_text: str) -> Tuple[str, bool]:
+    def filter_output(cls, response_text: str) -> tuple[str, bool]:
         flagged = False
         sanitized = response_text
         if cls._RAW_DIGITS_RE.search(sanitized):

@@ -1,12 +1,12 @@
+import json
 import logging
 import sys
-import json
-from typing import Any, Dict
+from typing import Any
 
 
 class JSONFormatter(logging.Formatter):
     def format(self, record: logging.LogRecord) -> str:
-        log_record: Dict[str, Any] = {
+        log_record: dict[str, Any] = {
             "timestamp": self.formatTime(record, self.datefmt),
             "level": record.levelname,
             "name": record.name,

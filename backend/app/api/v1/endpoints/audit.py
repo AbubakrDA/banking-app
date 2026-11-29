@@ -1,12 +1,13 @@
 from datetime import datetime
-from typing import List, Optional, Dict, Any
+from typing import Any
+
 from fastapi import APIRouter, Depends, Query, Request
 from pydantic import BaseModel, ConfigDict
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.database import get_db
 from app.core.auth import AuthenticatedUser, require_roles, require_surface
+from app.core.database import get_db
 from app.models.enterprise import AuditLog
 from app.schemas.envelope import APIResponse
 
@@ -22,8 +23,8 @@ class AuditEntryRead(BaseModel):
     event_type: str
     target_resource: str
     status: str
-    details: Optional[Dict[str, Any]] = None
-    prev_hash: Optional[str] = None
+    details: dict[str, Any] | None = None
+    prev_hash: str | None = None
     event_hash: str
     created_at: datetime
 
@@ -31,17 +32,17 @@ class AuditEntryRead(BaseModel):
 class AuditChainVerifyResponse(BaseModel):
     valid: bool
     checked_count: int
-    broken_at_id: Optional[str] = None
+    broken_at_id: str | None = None
 
 
-@router.get("", response_model=APIResponse[List[AuditEntryRead]])
+@router.get("", response_model=APIResponse[list[AuditEntryRead]])
 async def list_audit_logs(
     request: Request,
     limit: int = Query(100, ge=1, le=500),
     _surface: AuthenticatedUser = Depends(require_surface("staff")),
     current_user: AuthenticatedUser = Depends(require_roles("risk_officer", "admin")),
     db: AsyncSession = Depends(get_db),
-) -> APIResponse[List[AuditEntryRead]]:
+) -> APIResponse[list[AuditEntryRead]]:
     res = await db.execute(
         select(AuditLog)
         .where(AuditLog.tenant_id == current_user.tenant_id)

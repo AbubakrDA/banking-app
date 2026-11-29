@@ -1,15 +1,16 @@
-from typing import List, Dict, Any
+from typing import Any
+
 from fastapi import APIRouter, Depends, Request
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.auth import AuthenticatedUser, require_roles, require_surface
 from app.core.config import settings
 from app.core.database import get_db
-from app.core.auth import AuthenticatedUser, require_roles, require_surface
 from app.models.banking import RiskAlert
-from app.schemas.envelope import APIResponse
 from app.schemas.banking import RiskAlertRead
+from app.schemas.envelope import APIResponse
 from app.services.banking.service import BankingService, ResourceNotFoundError
 
 router = APIRouter()
@@ -19,13 +20,13 @@ class RiskAlertUpdateRequest(BaseModel):
     status: str = Field(..., pattern="^(open|investigating|closed)$")
 
 
-@router.get("/alerts", response_model=APIResponse[List[RiskAlertRead]])
+@router.get("/alerts", response_model=APIResponse[list[RiskAlertRead]])
 async def list_risk_alerts(
     request: Request,
     _surface: AuthenticatedUser = Depends(require_surface("staff")),
     current_user: AuthenticatedUser = Depends(require_roles("risk_officer", "admin")),
     db: AsyncSession = Depends(get_db),
-) -> APIResponse[List[RiskAlertRead]]:
+) -> APIResponse[list[RiskAlertRead]]:
     res = await db.execute(
         select(RiskAlert)
         .where(RiskAlert.tenant_id == current_user.tenant_id)
@@ -83,12 +84,12 @@ async def update_risk_alert(
     )
 
 
-@router.get("/sanctions/status", response_model=APIResponse[Dict[str, Any]])
+@router.get("/sanctions/status", response_model=APIResponse[dict[str, Any]])
 async def get_sanctions_status(
     request: Request,
     _surface: AuthenticatedUser = Depends(require_surface("staff")),
     current_user: AuthenticatedUser = Depends(require_roles("risk_officer", "admin")),
-) -> APIResponse[Dict[str, Any]]:
+) -> APIResponse[dict[str, Any]]:
     return APIResponse.ok(
         data={
             "sanctions_provider": "stub",

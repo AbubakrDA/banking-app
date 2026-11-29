@@ -1,10 +1,10 @@
+import hashlib
 import os
 import re
-import struct
 import socket
-import hashlib
+import struct
 from abc import ABC, abstractmethod
-from typing import Tuple, Optional
+
 from app.core.config import settings
 
 
@@ -12,7 +12,7 @@ class MalwareScanner(ABC):
     """Abstract interface for malware scanning backends."""
 
     @abstractmethod
-    def scan(self, content: bytes, filename: str) -> Tuple[bool, Optional[str]]:
+    def scan(self, content: bytes, filename: str) -> tuple[bool, str | None]:
         """Return (is_clean, threat_reason)."""
         raise NotImplementedError
 
@@ -24,7 +24,7 @@ class ClamAVScanner(MalwareScanner):
         self,
         host: str = "localhost",
         port: int = 3310,
-        unix_socket: Optional[str] = None,
+        unix_socket: str | None = None,
         timeout: float = 5.0,
     ) -> None:
         self.host = host
@@ -32,7 +32,7 @@ class ClamAVScanner(MalwareScanner):
         self.unix_socket = unix_socket
         self.timeout = timeout
 
-    def scan(self, content: bytes, filename: str) -> Tuple[bool, Optional[str]]:
+    def scan(self, content: bytes, filename: str) -> tuple[bool, str | None]:
         try:
             if self.unix_socket and hasattr(socket, "AF_UNIX"):
                 sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
@@ -107,7 +107,7 @@ class DocumentScanner:
         return safe_name if safe_name else "uploaded_document"
 
     @classmethod
-    def validate_magic_bytes(cls, content: bytes, filename: str) -> Tuple[bool, Optional[str], Optional[str]]:
+    def validate_magic_bytes(cls, content: bytes, filename: str) -> tuple[bool, str | None, str | None]:
         if not content:
             return False, None, "File content is empty."
 
@@ -136,7 +136,7 @@ class DocumentScanner:
         return True, detected_mime, None
 
     @classmethod
-    def get_scanner(cls) -> Optional[MalwareScanner]:
+    def get_scanner(cls) -> MalwareScanner | None:
         if settings.CLAMAV_ENABLED or settings.ENVIRONMENT in ("staging", "production"):
             return ClamAVScanner(
                 host=settings.CLAMAV_HOST,
@@ -150,8 +150,8 @@ class DocumentScanner:
         cls,
         content: bytes,
         filename: str,
-        scanner: Optional[MalwareScanner] = None,
-    ) -> Tuple[bool, Optional[str]]:
+        scanner: MalwareScanner | None = None,
+    ) -> tuple[bool, str | None]:
         # 1. EICAR Standard Antivirus Test Signature (full file)
         if cls.EICAR_SIGNATURE in content:
             return False, "EICAR antivirus test file detected. Quarantined."

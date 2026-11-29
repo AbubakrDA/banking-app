@@ -1,5 +1,8 @@
-from typing import Callable, Union, Sequence, Optional, Literal
-from fastapi import Depends, Header, HTTPException, status, Request, Query
+from collections.abc import Callable, Sequence
+from typing import Literal
+
+from fastapi import Depends, Header, HTTPException, Query, Request, status
+
 from app.core.database import tenant_context_var
 from app.core.security import verify_access_token
 
@@ -59,7 +62,7 @@ async def get_current_user(
     return user
 
 
-def require_roles(*allowed_roles: Union[str, Sequence[str]]) -> Callable[..., AuthenticatedUser]:
+def require_roles(*allowed_roles: str | Sequence[str]) -> Callable[..., AuthenticatedUser]:
     flat_roles: set[str] = set()
     for item in allowed_roles:
         if isinstance(item, str):
@@ -80,10 +83,10 @@ def require_roles(*allowed_roles: Union[str, Sequence[str]]) -> Callable[..., Au
 
 
 def get_staff_access_reason(
-    x_override_reason: Optional[str] = Header(default=None, alias="X-Override-Reason"),
-    x_access_reason: Optional[str] = Header(default=None, alias="X-Access-Reason"),
-    reason: Optional[str] = Query(default=None),
-) -> Optional[str]:
+    x_override_reason: str | None = Header(default=None, alias="X-Override-Reason"),
+    x_access_reason: str | None = Header(default=None, alias="X-Access-Reason"),
+    reason: str | None = Query(default=None),
+) -> str | None:
     """Extracts written access reason from X-Override-Reason, X-Access-Reason, or ?reason=."""
     val = (x_override_reason or x_access_reason or reason or "").strip()
     return val or None

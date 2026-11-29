@@ -1,7 +1,9 @@
 from datetime import datetime
-from typing import Optional, Dict, Any, List
-from sqlalchemy import String, Float, Text, Boolean, DateTime, JSON
+from typing import Any
+
+from sqlalchemy import JSON, Boolean, DateTime, Float, String, Text
 from sqlalchemy.orm import Mapped, mapped_column
+
 from app.models.base import TenantScopedModel
 
 
@@ -16,8 +18,8 @@ class ToolExecution(TenantScopedModel):
         comment="customer_support_agent | billing_agent | supervisor_agent | admin_copilot",
     )
     caller_id: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
-    requested_by_user_id: Mapped[Optional[str]] = mapped_column(String(64), nullable=True, index=True)
-    requested_by_role: Mapped[Optional[str]] = mapped_column(String(32), nullable=True)
+    requested_by_user_id: Mapped[str | None] = mapped_column(String(64), nullable=True, index=True)
+    requested_by_role: Mapped[str | None] = mapped_column(String(32), nullable=True)
     risk_level: Mapped[str] = mapped_column(
         String(32),
         default="LOW",
@@ -31,13 +33,13 @@ class ToolExecution(TenantScopedModel):
         index=True,
         comment="pending | requires_approval | approved | rejected | success | failed | timed_out",
     )
-    input_parameters: Mapped[Dict[str, Any]] = mapped_column(JSON, nullable=False)
-    raw_result: Mapped[Optional[Dict[str, Any]]] = mapped_column(JSON, nullable=True)
-    error_message: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    input_parameters: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False)
+    raw_result: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
+    error_message: Mapped[str | None] = mapped_column(Text, nullable=True)
     duration_ms: Mapped[float] = mapped_column(Float, default=0.0, nullable=False)
-    approved_by: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
-    approved_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
-    rejection_reason: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    approved_by: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    approved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    rejection_reason: Mapped[str | None] = mapped_column(Text, nullable=True)
 
     def __init__(self, **kwargs: Any) -> None:
         kwargs.setdefault("caller_agent", "customer_support_agent")
@@ -58,9 +60,9 @@ class MCPServerConfig(TenantScopedModel):
         comment="http | sse | stdio",
     )
     endpoint_url: Mapped[str] = mapped_column(String(512), nullable=False)
-    auth_token: Mapped[Optional[str]] = mapped_column(String(512), nullable=True)
+    auth_token: Mapped[str | None] = mapped_column(String(512), nullable=True)
     is_enabled: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
-    discovered_tools: Mapped[Optional[List[Dict[str, Any]]]] = mapped_column(JSON, nullable=True)
+    discovered_tools: Mapped[list[dict[str, Any]] | None] = mapped_column(JSON, nullable=True)
 
     def __init__(self, **kwargs: Any) -> None:
         kwargs.setdefault("transport_type", "http")

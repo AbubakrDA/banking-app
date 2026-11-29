@@ -1,4 +1,4 @@
-from typing import List
+
 from app.services.optimisation.protocol import (
     AllocationDemand,
     AllocationItem,
@@ -18,14 +18,14 @@ class RuleBasedAllocationBaseline:
         self,
         *,
         total_available_minor: int,
-        demands: List[AllocationDemand],
+        demands: list[AllocationDemand],
     ) -> AllocationPlan:
         if total_available_minor < 0:
             raise ValueError("total_available_minor must be non-negative")
 
         remaining = total_available_minor
         ordered = sorted(demands, key=lambda d: (-d.priority, d.node_id))
-        items: List[AllocationItem] = []
+        items: list[AllocationItem] = []
 
         for demand in ordered:
             if demand.requested_minor < 0:

@@ -1,4 +1,4 @@
-from typing import Protocol, List, Dict, Any, runtime_checkable
+from typing import Any, Protocol, runtime_checkable
 
 
 @runtime_checkable
@@ -7,7 +7,7 @@ class LLMProvider(Protocol):
 
     provider_name: str
 
-    async def generate(self, messages: List[Dict[str, str]], **kwargs: Any) -> str:
+    async def generate(self, messages: list[dict[str, str]], **kwargs: Any) -> str:
         ...
 
 
@@ -16,6 +16,6 @@ class StubLLMProvider:
 
     provider_name = "stub"
 
-    async def generate(self, messages: List[Dict[str, str]], **kwargs: Any) -> str:
+    async def generate(self, messages: list[dict[str, str]], **kwargs: Any) -> str:
         last_user = next((m["content"] for m in reversed(messages) if m.get("role") == "user"), "")
         return f"[StubLLM] Grounded response generated for verified banking request ({len(last_user)} chars)."

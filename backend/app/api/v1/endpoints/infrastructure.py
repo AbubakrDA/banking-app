@@ -1,8 +1,8 @@
 from fastapi import APIRouter, Depends, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.auth import AuthenticatedUser, require_roles
 from app.core.database import get_db
-from app.core.auth import require_roles, AuthenticatedUser
 from app.schemas.envelope import APIResponse
 from app.schemas.infrastructure import (
     InfrastructureDashboardResponse,
