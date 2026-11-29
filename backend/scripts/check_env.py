@@ -1,12 +1,28 @@
 """Startup environment validation for BankingAIPlatform."""
 
 import os
+import pathlib
 import sys
 
 DEFAULT_DEV_SECRET = "banking-ai-platform-dev-secret-key-change-in-production-min32chars"
 
 
+def _load_dotenv_if_present() -> None:
+    backend_dir = pathlib.Path(__file__).resolve().parents[1]
+    repo_root = backend_dir.parent
+    for candidate in (backend_dir / ".env", repo_root / ".env"):
+        if not candidate.is_file():
+            continue
+        for raw_line in candidate.read_text(encoding="utf-8").splitlines():
+            line = raw_line.strip()
+            if not line or line.startswith("#") or "=" not in line:
+                continue
+            key, val = line.split("=", 1)
+            os.environ.setdefault(key.strip(), val.strip())
+
+
 def validate_env() -> list[str]:
+    _load_dotenv_if_present()
     errors: list[str] = []
     app_env = (os.environ.get("APP_ENV") or os.environ.get("ENVIRONMENT") or "development").strip().lower()
     secret_key = (os.environ.get("SECRET_KEY") or "").strip()
