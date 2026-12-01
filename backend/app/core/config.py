@@ -64,7 +64,7 @@ class Settings(BaseSettings):
     AGENT_MAX_TOKENS_PER_REQUEST: int = Field(default=2000, ge=10)
     AGENT_MAX_TOKENS_PER_SESSION: int = Field(default=10000, ge=10)
     AGENT_MAX_IDENTICAL_TOOL_CALLS: int = Field(default=3, ge=1)
-    USE_COORDINATOR_AGENT: bool = Field(default=True)
+    USE_COORDINATOR_AGENT: bool = Field(default=False)
     ENABLE_EXTERNAL_LLM: bool = Field(default=False)
     AGENT_TRACE_EXPORTER: str = Field(default="noop")
     AGENT_TRACE_ENDPOINT: str | None = Field(default=None)
