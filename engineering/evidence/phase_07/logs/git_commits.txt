@@ -1,0 +1,21 @@
+commit cf332869f1d4314604c9ef319dcc11953a87e92b
+Author: Verdent Agent <agent@verdent.local>
+Date:   Tue Dec 1 21:27:37 2026 +0200
+
+    feat(obs): tracing without PII and an evaluation suite
+    
+    Co-Authored-By: Claude Haiku 5.5 <noreply@anthropic.com>
+    
+    Claude-Session: https://claude.ai/code/session_018SrHhkHgJ5tLisyD9Pm723
+
+ .env.example                                       |   2 +
+ .github/workflows/ci-security-and-tests.yml        |   7 ++
+ backend/app/core/config.py                         |   2 +
+ backend/app/services/ai/coordinator.py             |  64 ++++++++++-
+ .../app/services/infrastructure/agent_tracing.py   | 122 +++++++++++++++++++++
+ backend/tests/evals/__init__.py                    |   1 +
+ backend/tests/evals/test_agent_eval_suite.py       | 107 ++++++++++++++++++
+ backend/tests/test_tracing.py                      |  56 ++++++++++
+ docs/architecture/tracing.md                       |  25 +++++
+ docs/conversion/agent-design-evidence.md           |  42 +++++++
+ 10 files changed, 427 insertions(+), 1 deletion(-)
