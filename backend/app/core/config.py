@@ -61,6 +61,9 @@ class Settings(BaseSettings):
     # Banking Domain & AI Stub
     HIGH_RISK_TRANSFER_MINOR: int = Field(default=100_000)
     LLM_PROVIDER: str = Field(default="stub")
+    AGENT_MAX_TOKENS_PER_REQUEST: int = Field(default=2000, ge=10)
+    AGENT_MAX_TOKENS_PER_SESSION: int = Field(default=10000, ge=10)
+    AGENT_MAX_IDENTICAL_TOOL_CALLS: int = Field(default=3, ge=1)
     ENABLE_CROSS_BORDER_TRANSFERS: bool = Field(default=False)
     ENABLE_SANCTIONS_SCREENING_APPROVED: bool = Field(default=False)
     ENABLE_MFA_VERIFICATION: bool = Field(default=False)
