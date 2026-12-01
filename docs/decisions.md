@@ -20,3 +20,5 @@
 8. **Hybrid LLM Routing Flag (`ENABLE_EXTERNAL_LLM`, default `False`):**
    Requests containing PII tokens from `RedactionService` are marked sensitive and always routed to the self-hosted provider (`SelfHostedStubProvider`). Non-sensitive, sanitised reasoning requests route to `ExternalStubProvider` only when `ENABLE_EXTERNAL_LLM=True` (default `False`).
    - *Open Item LLM-1 (Compliance Open):* Choosing the real external LLM vendor/provider and finalizing its Data Processing Agreement (DPA), residency, and non-retention terms is a bank/compliance decision, still open. No external vendor SDK or API key is integrated or committed.
+9. **Deterministic Non-Security Feature Hashing (`VectorEmbedder`):**
+   `backend/app/services/rag/embedder.py` uses `hashlib.md5(..., usedforsecurity=False)` for token and 3-gram vector bucket projection (`DIMENSION = 384`). Because it is a deterministic vector-index projection rather than an integrity checksum, password hash, or security token, keeping MD5 with `usedforsecurity=False` preserves compatibility with persisted chunk embeddings across PostgreSQL and SQLite while resolving Bandit `B324`.

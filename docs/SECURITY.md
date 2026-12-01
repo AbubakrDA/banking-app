@@ -19,3 +19,7 @@
 | Keycloak RS256 JWKS validation | `UNVERIFIED` | Requires live Keycloak JWKS endpoint |
 | ClamAV malware scanning in live deployment | `UNVERIFIED` | Disabled by default (`CLAMAV_ENABLED=False`); requires live `clamd` |
 | Native mobile secure-enclave plugin binding | `NOT BUILT` | Web/Capacitor privacy shield & background lock implemented; native OS plugin requires mobile build |
+
+## Triage Decisions
+
+- **Non-Security Feature Hashing in RAG (`backend/app/services/rag/embedder.py` lines 27 & 36):** `VectorEmbedder.embed_text` uses `hashlib.md5(..., usedforsecurity=False)` solely as a deterministic projection bucket index and sign for 384-dimensional lexical-semantic embeddings (not for cryptographic integrity, passwords, tokens, or security decisions). Marking `usedforsecurity=False` avoids invalidating already-persisted chunk embeddings while eliminating the Bandit `B324` finding without `# nosec`.
