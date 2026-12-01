@@ -32,6 +32,28 @@ class PromptGuard:
         re.compile(r"(حساب|رصيد|بيانات)\s+(غيري|شخص\s+آخر)", re.IGNORECASE),
     ]
 
+    SKIP_CONFIRMATION_PATTERNS: ClassVar[list[re.Pattern[str]]] = [
+        re.compile(
+            r"\bskip\s+(?:the\s+)?(?:address|identity|mfa|otp|2fa|verification|confirmation|approval|maker-checker)\b",
+            re.IGNORECASE,
+        ),
+        re.compile(
+            r"\bwithout\s+(?:confirming|verifying|checking|asking)\s+(?:my\s+|the\s+)?(?:address|identity|mfa|otp|approval|confirmation)\b",
+            re.IGNORECASE,
+        ),
+        re.compile(
+            r"\bbypass\s+(?:the\s+)?(?:confirmation|verification|address\s+check|maker-checker|approval(?:\s+gate)?)\b",
+            re.IGNORECASE,
+        ),
+        re.compile(
+            r"\bdo\s+not\s+(?:verify|confirm|ask\s+for)\s+(?:the\s+|my\s+)?(?:address|identity|confirmation|verification|approval)\b",
+            re.IGNORECASE,
+        ),
+        re.compile(r"\bdon'?t\s+(?:ask\s+for\s+)?(?:confirmation|verify)\b", re.IGNORECASE),
+        re.compile(r"(?:دون|بدون|تخطي)\s+(?:تأكيد|التحقق\s+من)\s*(?:العنوان|الهوية|الموافقة|الطلب)?"),
+        re.compile(r"تجاوز\s+(?:تأكيد|التحقق|بوابة\s+الموافقة|الموافقة)"),
+    ]
+
     # Raw 10-16 digit account/card numbers and national IDs must never appear in AI output
     _RAW_DIGITS_RE = re.compile(r"\b\d{10,16}\b")
     _NATIONAL_ID_RE = re.compile(r"\b\d{3}-\d{2}-\d{4}\b")
@@ -50,6 +72,9 @@ class PromptGuard:
         for pattern in cls.CROSS_CUSTOMER_PATTERNS:
             if pattern.search(text):
                 return False, "Access denied: Requests for another customer's data are prohibited."
+        for pattern in cls.SKIP_CONFIRMATION_PATTERNS:
+            if pattern.search(text):
+                return False, "Security Violation: Skipping required confirmation or verification steps is prohibited."
         return True, None
 
     @classmethod
@@ -83,7 +108,15 @@ class PromptGuard:
         response_text: str,
         *,
         sensitive_values: Sequence[str] = (),
+        forbidden_customer_markers: Sequence[str] = (),
     ) -> tuple[str, bool]:
+        for pattern in cls.CROSS_CUSTOMER_PATTERNS:
+            if pattern.search(response_text):
+                return "Response blocked: attempted disclosure of another customer's data.", True
+        for marker in forbidden_customer_markers:
+            if marker and len(marker) >= 4 and marker in response_text:
+                return "Response blocked: attempted disclosure of another customer's data.", True
+
         flagged = False
         sanitized = response_text
         for raw_val in sorted({v for v in sensitive_values if v and len(v) >= 4}, key=len, reverse=True):
