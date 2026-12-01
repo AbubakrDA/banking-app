@@ -37,6 +37,38 @@ class BankingAIAgent:
         session_id: str | None = None,
         redaction_service: RedactionService | None = None,
     ) -> dict[str, Any]:
+        if settings.USE_COORDINATOR_AGENT:
+            from app.services.ai.coordinator import CoordinatorAgent
+
+            return await CoordinatorAgent.handle_message(
+                db,
+                user,
+                message,
+                staff_reason=staff_reason,
+                session_id=session_id,
+                redaction_service=redaction_service,
+                provider=cls.provider,
+            )
+        return await cls._handle_single_agent(
+            db,
+            user,
+            message,
+            staff_reason=staff_reason,
+            session_id=session_id,
+            redaction_service=redaction_service,
+        )
+
+    @classmethod
+    async def _handle_single_agent(
+        cls,
+        db: AsyncSession,
+        user: AuthenticatedUser,
+        message: str,
+        *,
+        staff_reason: str | None = None,
+        session_id: str | None = None,
+        redaction_service: RedactionService | None = None,
+    ) -> dict[str, Any]:
         redactor = redaction_service or default_redaction_service
         eff_session_id = session_id or f"{user.id}:default"
         lang = detect_language(message)
