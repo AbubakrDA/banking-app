@@ -21,6 +21,7 @@ Because host-level `gitleaks`/`semgrep` scans are `BLOCKED` locally and live Pos
 | Phase 06 | Guardrails: skip-confirmation input block & cross-customer output block | `5b09ced`, `200029c` | `PARTIALLY VERIFIED` |
 | Phase 07 | Identifier-only tracing (`NoopTraceExporter`) & 12-case CI eval suite | `cf33286`, `9397853` | `PARTIALLY VERIFIED` |
 | Phase 08 | Edge infrastructure requirements (`edge.md`), Gate A typing & Gate B `B324` | `647b506`, `a7725a6`, `1fdfa90`, `9df902a`, `1ae7f90`, `d89fecb`, `4a2fe74` | `PARTIALLY VERIFIED` |
+| Step 6 Completion Docs | Phase 0–8 completion reports & summary documentation (`61da217`) | `61da217` | `NOT VERIFIED` |
 
 ---
 
@@ -41,9 +42,10 @@ Because host-level `gitleaks`/`semgrep` scans are `BLOCKED` locally and live Pos
 1. **`gitleaks` (`BLOCKED`):** `gitleaks` CLI is not installed on this Windows host (`engineering/evidence/phase_08/security/gitleaks.txt`). Verified only in CI once a CI run link is attached (`.github/workflows/ci-security-and-tests.yml`).
 2. **`semgrep` (`BLOCKED`):** `semgrep` CLI is not installed / unsupported natively on Windows without WSL (`engineering/evidence/phase_08/security/semgrep.txt`). Verified only in CI once a CI run link is attached.
 
-### `NOT VERIFIED` (2 items locally)
-3. **Live PostgreSQL 16 RLS (`NOT VERIFIED`):** `backend/tests/test_rls_postgres_integration.py` skipped on SQLite (`POSTGRES_TEST_URL` unset). Requires PostgreSQL 16 non-superuser `app_user` run.
-4. **Pre-existing `mypy` & Bandit Low Debt (`NOT VERIFIED` as fixed):**
+### `NOT VERIFIED` (3 items locally)
+3. **Step 6 Completion Report Documentation (`NOT VERIFIED`):** Commit `61da217` (`AGENT_DESIGN_SUMMARY.md` and `PHASE_00..08_COMPLETION_REPORT.md`) is a documentation change and is not executable test/scan verification.
+4. **Live PostgreSQL 16 RLS (`NOT VERIFIED`):** `backend/tests/test_rls_postgres_integration.py` skipped on SQLite (`POSTGRES_TEST_URL` unset). Requires PostgreSQL 16 non-superuser `app_user` run.
+5. **Pre-existing `mypy` & Bandit Low Debt (`NOT VERIFIED` as fixed):**
    - `7` pre-existing out-of-scope `mypy --strict` errors in `app/core/security.py:115`, `app/core/database.py:20-21`, `app/models/conversation.py:38`, `app/models/user.py:20`, `app/models/tenant.py:28`, and `app/models/customer.py:19`, recorded in `docs/conversion/typing-debt.md`.
    - `3` pre-existing Low-severity Bandit string detections in `backend/app/api/v1/endpoints/auth.py:80`, `backend/app/core/config.py:104`, and `backend/scripts/check_env.py:7` (plus `384` `B101: assert_used` across `backend/tests/`), recorded in `engineering/evidence/phase_08/security/bandit_backend_no_tests.txt`.
 
