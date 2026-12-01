@@ -326,3 +326,45 @@ SKIPPED [1] tests\test_rls_postgres_integration.py:25: Skipped on SQLite / non-P
 Frontend (`npm run typecheck && npm test && npm run build`): `frontend exit=0` (CustomerApp 3/3, StaffApp 3/3, builds succeeded).
 
 Status: **PASSED**
+
+---
+
+## Phase 7: Observability and Evaluation
+
+### Failing tests before implementation
+Command:
+```powershell
+cd backend && python -m pytest tests/test_tracing.py tests/evals/ -v
+```
+Output:
+```text
+ERROR collecting tests/test_tracing.py
+ERROR collecting tests/evals/test_agent_eval_suite.py
+ModuleNotFoundError: No module named 'app.services.infrastructure.agent_tracing'
+2 errors in 0.42s (exit 1)
+```
+
+### Passing tests after implementation
+Command:
+```powershell
+cd backend && python -m pytest tests/test_tracing.py tests/evals/ -v
+```
+Output:
+```text
+14 passed in 0.69s
+```
+
+### Ruff, full Pytest, and Frontend
+Command:
+```powershell
+cd backend && python -m ruff check app --statistics && python -m pytest -q -rs
+```
+Output:
+```text
+(0 ruff errors, exit 0)
+91 passed, 1 skipped in 3.03s
+SKIPPED [1] tests\test_rls_postgres_integration.py:25: Skipped on SQLite / non-PostgreSQL
+```
+Frontend (`npm run typecheck && npm test && npm run build`): `frontend exit=0` (CustomerApp 3/3, StaffApp 3/3, builds succeeded).
+
+Status: **PASSED**

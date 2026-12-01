@@ -66,6 +66,8 @@ class Settings(BaseSettings):
     AGENT_MAX_IDENTICAL_TOOL_CALLS: int = Field(default=3, ge=1)
     USE_COORDINATOR_AGENT: bool = Field(default=True)
     ENABLE_EXTERNAL_LLM: bool = Field(default=False)
+    AGENT_TRACE_EXPORTER: str = Field(default="noop")
+    AGENT_TRACE_ENDPOINT: str | None = Field(default=None)
     ENABLE_CROSS_BORDER_TRANSFERS: bool = Field(default=False)
     ENABLE_SANCTIONS_SCREENING_APPROVED: bool = Field(default=False)
     ENABLE_MFA_VERIFICATION: bool = Field(default=False)
