@@ -17,6 +17,6 @@ Documented edge WAF, TLS 1.3, API gateway, and HTTP 429 platform requirements pl
 | Ruff lint (`app --statistics`) | `VERIFIED` | 0 errors |
 | Pytest suite (`-q -rs`) | `VERIFIED` | 91 passed, 1 skipped (verified at 647b506) (see `logs/phase_08_verification.txt`) |
 | Frontend (`typecheck`, `test`, `build`) | `VERIFIED` | PASSED (CustomerApp 3/3, StaffApp 3/3, Vite builds exit 0) |
-| Strict typecheck (`mypy --strict`) | `NOT VERIFIED` | NOT VERIFIED (pending Step 4) |
+| Strict typecheck (`mypy --strict`) | `PARTIALLY VERIFIED` | Default `mypy --strict` failed (exit 2: duplicate module `privacy.redaction` vs `app.services.privacy.redaction`); with `--explicit-package-bases` (exit 1): `0` errors inside `app/services/{privacy,ai,tools/domains}`, `7` errors in transitive pre-existing files (`app/core/security.py`, `app/core/database.py`, `app/models/{conversation,user,tenant,customer}.py`). See `logs/mypy_strict.txt`. |
 | Security scans (`gitleaks`, `bandit`, `semgrep`) | `PARTIALLY VERIFIED` / `BLOCKED` | Bandit `VERIFIED` (2 High B324 MD5 in `rag/embedder.py`, 3 Low config/auth/check_env, 384 Low B101 in tests — 0 in Phase 1-7 files, none suppressed); `gitleaks` & `semgrep` `BLOCKED` (missing/unsupported on Windows host — see `security/SECURITY_SCAN_SUMMARY.md`) |
 | Live PostgreSQL 16 RLS isolation | `NOT VERIFIED` | NOT VERIFIED (skipped on SQLite) |
