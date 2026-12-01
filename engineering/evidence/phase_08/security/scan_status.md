@@ -1,4 +1,7 @@
 # Security Scan Status — Phase 08
 
-- Status: **NOT VERIFIED (pending Step 3 in this security/ folder)**
-- Backend SAST/secrets scans (gitleaks, bandit, semgrep) are tracked under Step 3 in `engineering/evidence/phase_08/security/`.
+- **Bandit (`bandit 1.9.4`):** `VERIFIED` (ran on whole `backend/`, `backend/` without tests, and `backend/app`; findings recorded without suppression in `bandit_whole_backend.txt`, `bandit_backend_no_tests.txt`, `bandit_app.txt`, `bandit_app_ci_ll_ii.txt`)
+- **Gitleaks:** `BLOCKED` (`gitleaks` CLI not installed on Windows host; recorded in `gitleaks.txt`)
+- **Semgrep:** `BLOCKED` (`semgrep` CLI not installed / unsupported natively on Windows without WSL; recorded in `semgrep.txt`)
+
+See `SECURITY_SCAN_SUMMARY.md` for details.

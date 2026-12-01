@@ -1,0 +1,78 @@
+Run started:2026-12-01 20:17:54.445346+00:00
+
+Test results:
+>> Issue: [B106:hardcoded_password_funcarg] Possible hardcoded password: 'Bearer'
+   Severity: Low   Confidence: Medium
+   CWE: CWE-259 (https://cwe.mitre.org/data/definitions/259.html)
+   More Info: https://bandit.readthedocs.io/en/1.9.4/plugins/b106_hardcoded_password_funcarg.html
+   Location: backend\app\api\v1\endpoints\auth.py:80:11
+79	        access_token=token,
+80	        token_type="Bearer",
+81	        expires_in=expires_minutes * 60,
+82	        tenant_id=tenant_id,
+83	        role=role,
+84	        email=login_data.email,
+85	    )
+86	
+87	    return APIResponse.ok(
+88	        data=data,
+
+--------------------------------------------------
+>> Issue: [B105:hardcoded_password_string] Possible hardcoded password: 'banking-ai-platform-dev-secret-key-change-in-production-min32chars'
+   Severity: Low   Confidence: Medium
+   CWE: CWE-259 (https://cwe.mitre.org/data/definitions/259.html)
+   More Info: https://bandit.readthedocs.io/en/1.9.4/plugins/b105_hardcoded_password_string.html
+   Location: backend\app\core\config.py:104:35
+103	            if (
+104	                self.SECRET_KEY == "banking-ai-platform-dev-secret-key-change-in-production-min32chars"
+105	                or len(self.SECRET_KEY) < 32
+
+--------------------------------------------------
+>> Issue: [B324:hashlib] Use of weak MD5 hash for security. Consider usedforsecurity=False
+   Severity: High   Confidence: High
+   CWE: CWE-327 (https://cwe.mitre.org/data/definitions/327.html)
+   More Info: https://bandit.readthedocs.io/en/1.9.4/plugins/b324_hashlib.html
+   Location: backend\app\services\rag\embedder.py:27:26
+26	            # Token hash
+27	            h_token = int(hashlib.md5(token.encode("utf-8")).hexdigest(), 16)
+28	            idx1 = h_token % cls.DIMENSION
+
+--------------------------------------------------
+>> Issue: [B324:hashlib] Use of weak MD5 hash for security. Consider usedforsecurity=False
+   Severity: High   Confidence: High
+   CWE: CWE-327 (https://cwe.mitre.org/data/definitions/327.html)
+   More Info: https://bandit.readthedocs.io/en/1.9.4/plugins/b324_hashlib.html
+   Location: backend\app\services\rag\embedder.py:36:32
+35	                    tri = token[i : i + 3]
+36	                    h_tri = int(hashlib.md5(tri.encode("utf-8")).hexdigest(), 16)
+37	                    idx2 = h_tri % cls.DIMENSION
+
+--------------------------------------------------
+>> Issue: [B105:hardcoded_password_string] Possible hardcoded password: 'banking-ai-platform-dev-secret-key-change-in-production-min32chars'
+   Severity: Low   Confidence: Medium
+   CWE: CWE-259 (https://cwe.mitre.org/data/definitions/259.html)
+   More Info: https://bandit.readthedocs.io/en/1.9.4/plugins/b105_hardcoded_password_string.html
+   Location: backend\scripts\check_env.py:7:21
+6	
+7	DEFAULT_DEV_SECRET = "banking-ai-platform-dev-secret-key-change-in-production-min32chars"
+8	
+
+--------------------------------------------------
+
+Code scanned:
+	Total lines of code: 11071
+	Total lines skipped (#nosec): 0
+	Total potential issues skipped due to specifically being disabled (e.g., #nosec BXXX): 0
+
+Run metrics:
+	Total issues (by severity):
+		Undefined: 0
+		Low: 3
+		Medium: 0
+		High: 2
+	Total issues (by confidence):
+		Undefined: 0
+		Low: 0
+		Medium: 3
+		High: 2
+Files skipped (0):
