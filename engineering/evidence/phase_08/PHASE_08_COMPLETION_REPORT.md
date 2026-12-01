@@ -14,6 +14,7 @@ Documented edge WAF, TLS 1.3, API gateway, and HTTP 429 requirements plus app-le
 | Check | Label | Evidence / Notes |
 |---|---|---|
 | Implementation & git history | `VERIFIED` | See `manifest.md` and `logs/git_commits.txt` |
+| Step 6 completion documentation (`61da217`) | `NOT VERIFIED` | Documentation-only completion report and summary change (not independently verified as runtime behavior) |
 | Ruff lint (`app --statistics`) | `VERIFIED` | 0 errors (2 approved `BLE001` boundary suppressions preserved) |
 | Pytest suite (`-q -rs`) | `VERIFIED` | 92 passed, 1 skipped in 2.57s (re-verified at Gate B commit 4a2fe74; see logs/gate_b_pytest.txt) (see `logs/phase_08_verification.txt` and `../phase_08/logs/gate_b_pytest.txt`) |
 | Frontend (`typecheck`, `test`, `build`) | `VERIFIED` | `CustomerApp` 3/3, `StaffApp` 3/3, both Vite builds exited 0 (re-verified in Step 5) |
