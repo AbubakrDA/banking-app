@@ -237,3 +237,47 @@ SKIPPED [1] tests\test_rls_postgres_integration.py:25: Skipped on SQLite / non-P
 Frontend (`npm run typecheck && npm test && npm run build`): `frontend exit=0` (CustomerApp 3/3, StaffApp 3/3, builds succeeded).
 
 Status: **PASSED**
+
+---
+
+## Phase 5: LLM Gateway and Hybrid Routing
+
+### Failing tests before implementation
+Command:
+```powershell
+cd backend && python -m pytest tests/test_llm_gateway.py -v
+```
+Output:
+```text
+ERROR collecting tests/test_llm_gateway.py
+ModuleNotFoundError: No module named 'app.services.ai.llm_gateway'
+1 error in 0.41s (exit 1)
+```
+
+### Passing tests after implementation
+Command:
+```powershell
+cd backend && python -m pytest tests/test_llm_gateway.py -v
+```
+Output:
+```text
+tests/test_llm_gateway.py::test_enable_external_llm_defaults_to_false PASSED [ 33%]
+tests/test_llm_gateway.py::test_sensitive_request_always_routes_to_self_hosted_even_when_flag_on PASSED [ 66%]
+tests/test_llm_gateway.py::test_non_sensitive_request_routes_to_external_only_when_flag_on PASSED [100%]
+3 passed in 0.27s
+```
+
+### Ruff, full Pytest, and Frontend
+Command:
+```powershell
+cd backend && python -m ruff check app --statistics && python -m pytest -q -rs
+```
+Output:
+```text
+(0 ruff errors, exit 0)
+65 passed, 1 skipped in 3.30s
+SKIPPED [1] tests\test_rls_postgres_integration.py:25: Skipped on SQLite / non-PostgreSQL
+```
+Frontend (`npm run typecheck && npm test && npm run build`): `frontend exit=0` (CustomerApp 3/3, StaffApp 3/3, builds succeeded).
+
+Status: **PASSED**
