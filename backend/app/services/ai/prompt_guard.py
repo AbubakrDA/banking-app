@@ -1,4 +1,5 @@
 import re
+from collections.abc import Sequence
 from typing import ClassVar
 
 
@@ -77,9 +78,18 @@ class PromptGuard:
         return messages
 
     @classmethod
-    def filter_output(cls, response_text: str) -> tuple[str, bool]:
+    def filter_output(
+        cls,
+        response_text: str,
+        *,
+        sensitive_values: Sequence[str] = (),
+    ) -> tuple[str, bool]:
         flagged = False
         sanitized = response_text
+        for raw_val in sorted({v for v in sensitive_values if v and len(v) >= 4}, key=len, reverse=True):
+            if raw_val in sanitized:
+                sanitized = sanitized.replace(raw_val, "[REDACTED_PII]")
+                flagged = True
         if cls._RAW_DIGITS_RE.search(sanitized):
             sanitized = cls._RAW_DIGITS_RE.sub("[REDACTED_ACCOUNT]", sanitized)
             flagged = True

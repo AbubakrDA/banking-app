@@ -56,3 +56,48 @@ Output:
 frontend exit=0
 ```
 Status: **PASSED**
+
+---
+
+## Phase 1: PII Redaction Before Every Model Call
+
+### Failing tests before implementation
+Command:
+```powershell
+cd backend && python -m pytest tests/test_pii_redaction.py -v
+```
+Output:
+```text
+ERROR collecting tests/test_pii_redaction.py
+ModuleNotFoundError: No module named 'app.services.privacy'
+1 error in 0.44s (exit 2)
+```
+
+### Passing tests after implementation
+Command:
+```powershell
+cd backend && python -m pytest tests/test_pii_redaction.py -v
+```
+Output:
+```text
+tests/test_pii_redaction.py::test_redaction_covers_all_required_pii_types_with_stable_tokens PASSED [ 25%]
+tests/test_pii_redaction.py::test_detokenization_requires_matching_tenant_user_and_authorization PASSED [ 50%]
+tests/test_pii_redaction.py::test_output_check_blocks_raw_token_map_values PASSED [ 75%]
+tests/test_pii_redaction.py::test_model_stub_never_receives_raw_account_number PASSED [100%]
+4 passed in 0.43s
+```
+
+### Ruff, full Pytest, and Frontend
+Command:
+```powershell
+cd backend && python -m ruff check app --statistics && python -m pytest -q -rs
+```
+Output:
+```text
+ruff exit=0
+49 passed, 1 skipped in 2.42s
+SKIPPED [1] tests\test_rls_postgres_integration.py:25: Skipped on SQLite / non-PostgreSQL
+```
+Frontend (`npm run typecheck && npm test && npm run build`): `frontend exit=0` (CustomerApp 3/3 passed, StaffApp 3/3 passed, both Vite builds succeeded).
+
+Status: **PASSED**
