@@ -9,6 +9,7 @@ from app.services.ai.prompt_guard import PromptGuard
 from app.services.ai.provider import LLMProvider, StubLLMProvider
 from app.services.ai.retrieval import PolicyRetrievalService
 from app.services.banking.service import BankingService
+from app.services.privacy.redaction import RedactionService, default_redaction_service
 from app.services.tools.gateway import BankingToolGateway
 
 
@@ -25,7 +26,11 @@ class BankingAIAgent:
         message: str,
         *,
         staff_reason: str | None = None,
+        session_id: str | None = None,
+        redaction_service: RedactionService | None = None,
     ) -> dict[str, Any]:
+        redactor = redaction_service or default_redaction_service
+        eff_session_id = session_id or f"{user.id}:default"
         lang = detect_language(message)
         is_valid, err = PromptGuard.validate_user_input(message)
         if not is_valid:
@@ -48,7 +53,14 @@ class BankingAIAgent:
                 "tool_used": None,
             }
 
-        classified = classify_intent_and_extract(message)
+        redaction_res = redactor.redact(
+            message,
+            tenant_id=user.tenant_id,
+            session_id=eff_session_id,
+            user_id=user.id,
+        )
+        redacted_message = redaction_res.redacted_text
+        classified = classify_intent_and_extract(redacted_message)
         intent = classified.intent
         citations: list[dict[str, Any]] = []
         tool_used: str | None = None
@@ -114,18 +126,27 @@ class BankingAIAgent:
         elif intent == "policy_question":
             tool_used = "search_approved_policies"
             res = await BankingToolGateway.execute(
-                tool_name=tool_used, db=db, user=user, params={"query": message}
+                tool_name=tool_used, db=db, user=user, params={"query": redacted_message}
             )
             citations = res["citations"]
             if not citations:
                 reply = PolicyRetrievalService.abstention_for_language(lang)
             else:
                 top = citations[0]
+                redacted_chunks = [
+                    redactor.redact(
+                        c["snippet"],
+                        tenant_id=user.tenant_id,
+                        session_id=eff_session_id,
+                        user_id=user.id,
+                    ).redacted_text
+                    for c in citations
+                ]
                 _ = await cls.provider.generate(
                     PromptGuard.build_role_separated_messages(
                         "Answer strictly from cited approved bank policy.",
-                        message,
-                        [c["snippet"] for c in citations],
+                        redacted_message,
+                        redacted_chunks,
                     )
                 )
                 cite_tag = f"[{top['title']} — p.{top['page_number']}]"
@@ -138,7 +159,13 @@ class BankingAIAgent:
         else:
             reply = PolicyRetrievalService.abstention_for_language(lang)
 
-        sanitized_reply, _ = PromptGuard.filter_output(reply)
+        sanitized_reply, _ = PromptGuard.filter_output(
+            reply,
+            sensitive_values=redactor.get_session_raw_values(
+                tenant_id=user.tenant_id,
+                session_id=eff_session_id,
+            ),
+        )
         await BankingService.record_audit(
             db, user, "AI_CHAT_RESPONSE", "chat:turn", "SUCCESS", {"intent": intent, "language": lang, "tool_used": tool_used}
         )
