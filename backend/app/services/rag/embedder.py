@@ -24,7 +24,7 @@ class VectorEmbedder:
             if not token:
                 continue
             # Non-security feature-hashing index/sign for 384-D vector bucketing;
-            # usedforsecurity=False preserves compatibility with existing persisted embeddings.
+            # usedforsecurity=False preserves compatibility with persisted embeddings (needs reviewer acceptance, see docs/decisions.md #9).
             h_token = int(hashlib.md5(token.encode("utf-8"), usedforsecurity=False).hexdigest(), 16)
             idx1 = h_token % cls.DIMENSION
             sign1 = 1.0 if ((h_token >> 8) & 1) == 0 else -1.0
@@ -34,7 +34,7 @@ class VectorEmbedder:
             if len(token) >= 3:
                 for i in range(len(token) - 2):
                     tri = token[i : i + 3]
-                    # Non-security sub-word feature bucket index/sign (matches persisted vectors).
+                    # Non-security sub-word feature bucket index/sign (needs reviewer acceptance, see docs/decisions.md #9).
                     h_tri = int(hashlib.md5(tri.encode("utf-8"), usedforsecurity=False).hexdigest(), 16)
                     idx2 = h_tri % cls.DIMENSION
                     sign2 = 1.0 if ((h_tri >> 8) & 1) == 0 else -1.0
