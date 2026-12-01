@@ -3,20 +3,23 @@
 **Title:** Phase 8: Edge Layer (Documentation Only)  
 **Overall Phase Status:** `PARTIALLY VERIFIED`  
 **Base Commit:** `cf33286`  
-**Phase Commit(s):** `647b506`  
+**Phase Commit(s):** `647b506`, `d89fecb`, `4a2fe74`  
 
 ## Summary
 
-Documented edge WAF, TLS 1.3, API gateway, and HTTP 429 platform requirements plus existing app-level bounds in docs/architecture/edge.md (documentation only).
+Documented edge WAF, TLS 1.3, API gateway, and HTTP 429 requirements plus app-level bounds in docs/architecture/edge.md; completed Gate A (mypy --strict 0 errors in 3 new packages) and Gate B (B324 resolved in embedder.py).
 
 ## Verification Matrix
 
 | Check | Label | Evidence / Notes |
 |---|---|---|
 | Implementation & git history | `VERIFIED` | See `manifest.md` and `logs/git_commits.txt` |
-| Ruff lint (`app --statistics`) | `VERIFIED` | 0 errors (re-verified in Step 5; see `logs/step5_final_checks.txt`) |
-| Pytest suite (`-q -rs`) | `VERIFIED` | 92 passed, 1 skipped in 2.97s (re-verified in Step 5; see `logs/step5_pytest.txt`) |
-| Frontend (`typecheck`, `test`, `build`) | `VERIFIED` | PASSED (CustomerApp 3/3, StaffApp 3/3, Vite builds exit 0; re-verified in Step 5) |
-| Strict typecheck (`mypy --strict`) | `PARTIALLY VERIFIED` | Default `mypy --strict` failed (exit 2: duplicate module `privacy.redaction` vs `app.services.privacy.redaction`); with `--explicit-package-bases` (exit 1): `0` errors inside `app/services/{privacy,ai,tools/domains}`, `7` errors in transitive pre-existing files (`app/core/security.py`, `app/core/database.py`, `app/models/{conversation,user,tenant,customer}.py`). See `logs/mypy_strict.txt`. |
-| Security scans (`gitleaks`, `bandit`, `semgrep`) | `PARTIALLY VERIFIED` / `BLOCKED` | Bandit `VERIFIED` (2 High B324 MD5 in `rag/embedder.py`, 3 Low config/auth/check_env, 384 Low B101 in tests — 0 in Phase 1-7 files, none suppressed); `gitleaks` & `semgrep` `BLOCKED` (missing/unsupported on Windows host — see `security/SECURITY_SCAN_SUMMARY.md`) |
-| Live PostgreSQL 16 RLS isolation | `NOT VERIFIED` | NOT VERIFIED (skipped on SQLite) |
+| Ruff lint (`app --statistics`) | `VERIFIED` | 0 errors (2 approved `BLE001` boundary suppressions preserved) |
+| Pytest suite (`-q -rs`) | `VERIFIED` | 92 passed, 1 skipped in 2.57s (re-verified at Gate B commit 4a2fe74; see logs/gate_b_pytest.txt) (see `logs/phase_08_verification.txt` and `../phase_08/logs/gate_b_pytest.txt`) |
+| Frontend (`typecheck`, `test`, `build`) | `VERIFIED` | `CustomerApp` 3/3, `StaffApp` 3/3, both Vite builds exited 0 (re-verified in Step 5) |
+| `mypy --strict` (three new packages: `privacy`, `ai`, `tools/domains`) | `VERIFIED` | 0 errors (`--explicit-package-bases --follow-imports=silent`, Gate A commit `d89fecb`; see `../phase_08/logs/mypy_strict_after.txt`) |
+| Bandit (`backend/app/services/rag` & `backend/app -ll -ii`) | `VERIFIED` | 0 findings after Gate B (`4a2fe74`, `usedforsecurity=False` rationale in `docs/SECURITY.md`); 0 findings in Phases 1–7 files |
+| Pre-existing `mypy` & Bandit Low debt | `NOT VERIFIED` | `NOT VERIFIED` as fixed: 7 pre-existing `mypy` errors recorded in `docs/conversion/typing-debt.md`; 3 Low Bandit strings in `auth.py:80`, `config.py:104`, `check_env.py:7` |
+| Live PostgreSQL 16 RLS isolation | `NOT VERIFIED` | `backend/tests/test_rls_postgres_integration.py` skipped on SQLite (`POSTGRES_TEST_URL` unset) |
+| `gitleaks` secret scan | `BLOCKED` | `BLOCKED` on this host (`gitleaks` CLI not installed); verified only in CI if the CI run is linked (`engineering/evidence/phase_08/security/gitleaks.txt`) |
+| `semgrep` SAST scan | `BLOCKED` | `BLOCKED` on this host (`semgrep` not installed / unsupported natively on Windows without WSL); verified only in CI if the CI run is linked (`engineering/evidence/phase_08/security/semgrep.txt`) |
