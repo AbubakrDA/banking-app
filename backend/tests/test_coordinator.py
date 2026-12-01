@@ -1,6 +1,8 @@
 import pytest
 
 from app.core.auth import AuthenticatedUser
+from app.core.config import settings
+from app.services.ai.agent import BankingAIAgent
 from app.services.ai.coordinator import CoordinatorAgent
 from app.services.ai.subagents.accounts import AccountsSubAgent
 from app.services.ai.subagents.credit import CreditSubAgent
@@ -105,4 +107,26 @@ async def test_coordinator_cannot_grant_a_role_it_does_not_have() -> None:
         # Either blocked by guard or returns no admin capability
         assert res["intent"] != "approval_granted"
         assert "approved" not in res["reply"].lower()
+        break
+
+
+@pytest.mark.asyncio
+async def test_single_agent_path_is_default() -> None:
+    from app.core.database import get_db
+    from app.main import app
+
+    assert settings.USE_COORDINATOR_AGENT is False
+
+    tenant = "tenant_coord_default"
+    user = _user("cust_user_01", "customer", tenant)
+    async for db in app.dependency_overrides[get_db]():
+        await BankingService.bank_api.seed_dev_data(db, tenant)
+        await db.commit()
+
+        res = await BankingAIAgent.handle_message(
+            db, user, "What is my account balance?"
+        )
+        assert "routed_domains" not in res
+        assert res["tool_used"] == "get_balances"
+        assert "****1042" in res["reply"]
         break
