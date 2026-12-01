@@ -1,0 +1,18 @@
+commit 493c1d9b5b8aee7c48c21d85c570a822b617073c
+Author: Verdent Agent <agent@verdent.local>
+Date:   Tue Dec 1 21:21:22 2026 +0200
+
+    feat(llm): hybrid routing behind ENABLE_EXTERNAL_LLM (default off)
+    
+    Co-Authored-By: Claude Haiku 5.5 <noreply@anthropic.com>
+    
+    Claude-Session: https://claude.ai/code/session_018SrHhkHgJ5tLisyD9Pm723
+
+ .env.example                             |  1 +
+ backend/app/core/config.py               |  1 +
+ backend/app/services/ai/coordinator.py   | 18 ++++--
+ backend/app/services/ai/llm_gateway.py   | 97 ++++++++++++++++++++++++++++++++
+ backend/tests/test_llm_gateway.py        | 72 ++++++++++++++++++++++++
+ docs/conversion/agent-design-evidence.md | 44 +++++++++++++++
+ docs/decisions.md                        |  3 +
+ 7 files changed, 230 insertions(+), 6 deletions(-)
