@@ -12,6 +12,7 @@ from app.services.ai.budget import (
 )
 from app.services.ai.intent import classify_intent_and_extract
 from app.services.ai.language import detect_language
+from app.services.ai.llm_gateway import default_llm_gateway
 from app.services.ai.prompt_guard import PromptGuard
 from app.services.ai.provider import LLMProvider, StubLLMProvider
 from app.services.ai.retrieval import PolicyRetrievalService
@@ -269,13 +270,18 @@ class CoordinatorAgent:
                         ).redacted_text
                         for c in citations
                     ]
-                    _ = await eff_provider.generate(
-                        PromptGuard.build_role_separated_messages(
-                            "Answer strictly from cited approved bank policy.",
-                            redacted_message,
-                            redacted_chunks,
-                        )
+                    messages = PromptGuard.build_role_separated_messages(
+                        "Answer strictly from cited approved bank policy.",
+                        redacted_message,
+                        redacted_chunks,
                     )
+                    if provider is None or isinstance(provider, StubLLMProvider):
+                        _ = await default_llm_gateway.route_and_generate(
+                            messages=messages,
+                            redaction_result=redaction_res,
+                        )
+                    else:
+                        _ = await eff_provider.generate(messages)
                     cite_tag = f"[{top['title']} — p.{top['page_number']}]"
                     reply = (
                         f"وفقاً للسياسة المعتمدة {cite_tag}: {top['snippet']}"
