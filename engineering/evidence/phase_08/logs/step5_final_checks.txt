@@ -1,0 +1,27 @@
+# Step 5 Final Verification Output
+
+## Ruff (`backend`)
+Command: `python -m ruff check app --statistics`
+ExitCode: `0`
+Output: `(0 errors)`
+
+## Pytest (`backend`)
+Command: `python -m pytest -q -rs`
+Output (`step5_pytest.txt`):
+```text
+........................................................................ [ 77%]
+................s....                                                    [100%]
+=========================== short test summary info ===========================
+SKIPPED [1] tests\test_rls_postgres_integration.py:25: Skipped on SQLite / non-PostgreSQL: live PostgreSQL 16 + non-superuser role required (POSTGRES_TEST_URL unset or non-PostgreSQL)
+92 passed, 1 skipped in 2.97s
+```
+
+## Frontend (`npm run typecheck && npm test && npm run build`)
+ExitCode: `0`
+Output:
+- `@banking/customer-app@0.1.0 typecheck`: `tsc --noEmit` (exit 0)
+- `@banking/staff-app@0.1.0 typecheck`: `tsc --noEmit` (exit 0)
+- `@banking/customer-app@0.1.0 test`: `3 passed (3)` (`CustomerApp.test.tsx`)
+- `@banking/staff-app@0.1.0 test`: `3 passed (3)` (`StaffApp.test.tsx`)
+- `@banking/customer-app@0.1.0 build`: built in `1.56s` (`tsc && vite build`)
+- `@banking/staff-app@0.1.0 build`: built in `1.05s` (`tsc && vite build`)
