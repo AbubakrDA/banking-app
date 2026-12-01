@@ -1,3 +1,4 @@
+import time
 from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -20,6 +21,7 @@ from app.services.ai.subagents.accounts import AccountsSubAgent
 from app.services.ai.subagents.credit import CreditSubAgent
 from app.services.ai.subagents.transactions import TransactionsSubAgent
 from app.services.banking.service import AccessDeniedError, BankingService
+from app.services.infrastructure.agent_tracing import AgentTracer, default_agent_tracer
 from app.services.privacy.redaction import RedactionService, default_redaction_service
 from app.services.tools.gateway import BankingToolGateway
 
@@ -112,6 +114,7 @@ class CoordinatorAgent:
         redaction_service: RedactionService | None = None,
         provider: LLMProvider | None = None,
         requested_role: str | None = None,
+        tracer: AgentTracer | None = None,
     ) -> dict[str, Any]:
         # Authorization is decided strictly in code from the verified JWT user; never escalate roles.
         if requested_role is not None and requested_role != user.role:
@@ -129,11 +132,24 @@ class CoordinatorAgent:
             )
 
         redactor = redaction_service or default_redaction_service
+        eff_tracer = tracer or default_agent_tracer
         eff_session_id = session_id or f"{user.id}:default"
+        trace_id = eff_tracer.new_trace_id()
         eff_provider = provider or cls.provider
         lang = detect_language(message)
 
+        t0 = time.perf_counter()
         is_valid, err = PromptGuard.validate_user_input(message)
+        eff_tracer.emit_step(
+            trace_id=trace_id,
+            step_name="input_guard",
+            tenant_id=user.tenant_id,
+            user_id=user.id,
+            session_id=eff_session_id,
+            status="blocked" if not is_valid else "ok",
+            started_at=t0,
+            metadata={"blocked": not is_valid, "language": lang},
+        )
         if not is_valid:
             await BankingService.record_audit(
                 db, user, "AI_CHAT_BLOCKED", "chat:guard", "DENIED", {"reason": err}
@@ -155,6 +171,7 @@ class CoordinatorAgent:
                 "routed_domains": [],
             }
 
+        t_red = time.perf_counter()
         redaction_res = redactor.redact(
             message,
             tenant_id=user.tenant_id,
@@ -162,6 +179,15 @@ class CoordinatorAgent:
             user_id=user.id,
         )
         redacted_message = redaction_res.redacted_text
+        eff_tracer.emit_step(
+            trace_id=trace_id,
+            step_name="pii_redaction",
+            tenant_id=user.tenant_id,
+            user_id=user.id,
+            session_id=eff_session_id,
+            started_at=t_red,
+            metadata={"contains_pii": redaction_res.contains_pii},
+        )
 
         tracker = RequestBudgetTracker(
             tenant_id=user.tenant_id,
@@ -209,6 +235,7 @@ class CoordinatorAgent:
             if domains:
                 replies: list[str] = []
                 for domain in domains:
+                    t_sub = time.perf_counter()
                     if domain == "accounts":
                         sub_res = await AccountsSubAgent.handle(
                             db,
@@ -236,6 +263,17 @@ class CoordinatorAgent:
                             staff_reason=staff_reason,
                             tracker=tracker,
                         )
+                    eff_tracer.emit_step(
+                        trace_id=trace_id,
+                        step_name="tool_call",
+                        tenant_id=user.tenant_id,
+                        user_id=user.id,
+                        session_id=eff_session_id,
+                        domain=domain,
+                        tool_name=sub_res.tool_used,
+                        started_at=t_sub,
+                        metadata={"domain": domain},
+                    )
                     replies.append(sub_res.reply)
                     if sub_res.tool_used:
                         tools_used.append(sub_res.tool_used)
@@ -253,10 +291,22 @@ class CoordinatorAgent:
                 tools_used.append(tool_name)
                 params = {"query": redacted_message}
                 tracker.record_tool_call(tool_name, params)
+                t_tool = time.perf_counter()
                 res = await BankingToolGateway.execute(
                     tool_name=tool_name, db=db, user=user, params=params
                 )
                 citations = res["citations"]
+                eff_tracer.emit_step(
+                    trace_id=trace_id,
+                    step_name="tool_call",
+                    tenant_id=user.tenant_id,
+                    user_id=user.id,
+                    session_id=eff_session_id,
+                    domain="policies",
+                    tool_name=tool_name,
+                    started_at=t_tool,
+                    metadata={"citation_count": len(citations)},
+                )
                 if not citations:
                     reply = PolicyRetrievalService.abstention_for_language(lang)
                 else:
@@ -275,13 +325,25 @@ class CoordinatorAgent:
                         redacted_message,
                         redacted_chunks,
                     )
+                    t_llm = time.perf_counter()
                     if provider is None or isinstance(provider, StubLLMProvider):
-                        _ = await default_llm_gateway.route_and_generate(
+                        gw_res = await default_llm_gateway.route_and_generate(
                             messages=messages,
                             redaction_result=redaction_res,
                         )
+                        route_meta = {"route": gw_res.route, "provider_name": gw_res.provider_name}
                     else:
                         _ = await eff_provider.generate(messages)
+                        route_meta = {"route": "custom", "provider_name": eff_provider.provider_name}
+                    eff_tracer.emit_step(
+                        trace_id=trace_id,
+                        step_name="llm_gateway",
+                        tenant_id=user.tenant_id,
+                        user_id=user.id,
+                        session_id=eff_session_id,
+                        started_at=t_llm,
+                        metadata=route_meta,
+                    )
                     cite_tag = f"[{top['title']} — p.{top['page_number']}]"
                     reply = (
                         f"وفقاً للسياسة المعتمدة {cite_tag}: {top['snippet']}"
