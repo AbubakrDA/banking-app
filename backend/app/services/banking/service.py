@@ -539,3 +539,32 @@ class BankingService:
         await db.commit()
         await db.refresh(pol)
         return pol
+
+    @classmethod
+    async def search_customers(
+        cls,
+        db: AsyncSession,
+        user: AuthenticatedUser,
+        query: str | None = None,
+        reason: str | None = None,
+    ) -> list[Customer]:
+        if user.role not in ("employee", "risk_officer", "admin"):
+            await cls.record_audit(
+                db, user, "STAFF_CUSTOMER_SEARCH", "customers:search", "DENIED", {"role": user.role}
+            )
+            await db.commit()
+            raise AccessDeniedError("Only authorized banking staff can search customers.")
+        clean_reason = await cls.require_staff_reason_or_audit_deny(db, user, reason, "customers:search")
+        customers = await cls.bank_api.search_customers(
+            db, user.tenant_id, query=query.strip() if query and query.strip() else None
+        )
+        await cls.record_audit(
+            db,
+            user,
+            "STAFF_CUSTOMER_SEARCH",
+            "customers:search",
+            "SUCCESS",
+            {"staff_access": True, "reason": clean_reason, "result_count": len(customers)},
+        )
+        await db.commit()
+        return customers
