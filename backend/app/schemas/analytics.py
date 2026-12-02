@@ -1,7 +1,6 @@
 from datetime import datetime
-from typing import Any
-
-from pydantic import BaseModel, ConfigDict, Field
+from typing import Optional, List, Dict, Any
+from pydantic import BaseModel, Field, ConfigDict
 
 
 class KPIDashboardResponse(BaseModel):
@@ -13,7 +12,7 @@ class KPIDashboardResponse(BaseModel):
     active_customers: int = Field(..., description="Number of unique active customers")
     average_csat: float = Field(..., description="Average CSAT rating (1.0 - 5.0)")
     csat_response_count: int = Field(..., description="Total feedback submissions received")
-    sentiment_breakdown: dict[str, int] = Field(..., description="Sentiment distribution: positive, neutral, negative, frustrated")
+    sentiment_breakdown: Dict[str, int] = Field(..., description="Sentiment distribution: positive, neutral, negative, frustrated")
     total_tickets: int = Field(..., description="Total customer support tickets created")
     open_tickets: int = Field(..., description="Current count of open or pending tickets")
     urgent_tickets: int = Field(..., description="Current count of urgent priority tickets")
@@ -29,7 +28,7 @@ class AIInsightCreate(BaseModel):
     domain: str = Field("operations", description="operations | support | product | billing | customer_experience")
     evidence_tier: str = Field("PROBABLE", description="PROVEN | PROBABLE | PLAUSIBLE | SPECULATIVE")
     confidence_score: float = Field(0.85, ge=0.0, le=1.0)
-    supporting_metrics: dict[str, Any] | None = None
+    supporting_metrics: Optional[Dict[str, Any]] = None
     actionable_recommendation: str
     priority: str = Field("MEDIUM", description="HIGH | MEDIUM | LOW")
 
@@ -44,12 +43,12 @@ class AIInsightRead(BaseModel):
     domain: str
     evidence_tier: str
     confidence_score: float
-    supporting_metrics: dict[str, Any] | None = None
+    supporting_metrics: Optional[Dict[str, Any]] = None
     actionable_recommendation: str
     priority: str
     is_acknowledged: bool
-    acknowledged_by: str | None = None
-    acknowledged_at: datetime | None = None
+    acknowledged_by: Optional[str] = None
+    acknowledged_at: Optional[datetime] = None
     created_at: datetime
     updated_at: datetime
 
@@ -62,9 +61,9 @@ class OrganizationalMemoryCreate(BaseModel):
     category: str = Field("operations", description="operations | support | product | billing | general")
     title: str = Field(..., max_length=255)
     summary: str
-    key_findings: list[str] | None = None
-    playbook_steps: list[str] | None = None
-    tags: list[str] | None = None
+    key_findings: Optional[List[str]] = None
+    playbook_steps: Optional[List[str]] = None
+    tags: Optional[List[str]] = None
     status: str = Field("active", description="active | archived")
 
 
@@ -76,9 +75,9 @@ class OrganizationalMemoryRead(BaseModel):
     category: str
     title: str
     summary: str
-    key_findings: list[str] | None = None
-    playbook_steps: list[str] | None = None
-    tags: list[str] | None = None
+    key_findings: Optional[List[str]] = None
+    playbook_steps: Optional[List[str]] = None
+    tags: Optional[List[str]] = None
     status: str
     created_at: datetime
     updated_at: datetime
@@ -94,14 +93,14 @@ class CopilotQueryResponse(BaseModel):
     query: str
     intent_detected: str
     answer_summary: str
-    metrics: dict[str, Any]
+    metrics: Dict[str, Any]
     evidence_level: str
-    citations: list[str]
+    citations: List[str]
 
 
 class ExecutiveReportCreate(BaseModel):
     period_type: str = Field("weekly", description="daily | weekly | monthly | custom")
-    title: str | None = None
+    title: Optional[str] = None
 
 
 class ExecutiveReportRead(BaseModel):
@@ -113,11 +112,11 @@ class ExecutiveReportRead(BaseModel):
     title: str
     period_start: datetime
     period_end: datetime
-    kpis: dict[str, Any]
-    insights_summary: list[dict[str, Any]] | None = None
-    top_issues: list[dict[str, Any]] | None = None
-    recommendations: list[str] | None = None
-    generated_by: str | None = None
+    kpis: Dict[str, Any]
+    insights_summary: Optional[List[Dict[str, Any]]] = None
+    top_issues: Optional[List[Dict[str, Any]]] = None
+    recommendations: Optional[List[str]] = None
+    generated_by: Optional[str] = None
     created_at: datetime
     updated_at: datetime
 

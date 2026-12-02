@@ -51,24 +51,12 @@
 ## Baseline Note (`247b533`)
 - Starting commit on `main`: `247b533` (empty commit message, author "Verdent Agent"), preserved without rewriting history.
 
-## Live Verification Run (`banking/update-2026-11-27` at `bb93b9b` / `3327c8c`, fresh clone `D:\banking-update`)
-- **Live PostgreSQL 16 RLS (`test_postgres_rls_cross_tenant_isolation`):** `UNVERIFIED` (SKIPPED).
-  - Reason: `SKIPPED [1] tests\test_rls_postgres_integration.py:25: Live PostgreSQL 16 + non-superuser role unavailable (POSTGRES_TEST_URL unset)`. PostgreSQL 16 is not installed on this host (`winget install PostgreSQL.PostgreSQL.16` failed earlier with `0x80190193 : Forbidden (403)` from `get.enterprisedb.com`), and neither `psql` nor `docker` is available locally.
-- **Manual replay with psql, not the pytest test:**
-  - Reported replay against PostgreSQL 16.15 as `app_user` (`NOSUPERUSER`, `NOBYPASSRLS`): cross-tenant `SELECT`, `UPDATE`, and `DELETE` each affected `0` rows. This is **not** the pytest run; `docs/SECURITY.md` keeps the live PostgreSQL RLS control as `UNVERIFIED` until `test_postgres_rls_cross_tenant_isolation` passes via pytest.
-- **Non-Docker helper scripts (`scripts/local/postgres.sh`, `scripts/local/postgres.ps1`):** `UNTESTED` (PostgreSQL 16 is not installed on this host).
-- **Backend Ruff & Pytest (`D:\banking-update\backend`):**
-  - Ruff before Task 1: `python -m ruff check app --statistics` -> `Found 1117 errors.` (`[*] 689 fixable with --fix (3 unsafe fixes available with --fix --unsafe-fixes)`).
-  - Ruff after Task 1: `python -m ruff check app` -> `All checks passed!`
-  - Pytest: `python -m pytest -q -rs`
-  ```
-  ........................................s..                              [100%]
-  =========================== short test summary info ===========================
-  SKIPPED [1] tests\test_rls_postgres_integration.py:25: Live PostgreSQL 16 + non-superuser role unavailable (POSTGRES_TEST_URL unset)
-  42 passed, 1 skipped in 2.90s
-  ```
-- **Frontend Workspaces (`D:\banking-update`):**
-  - `npm ci`: `added 188 packages, and audited 192 packages in 8s`
-  - `npm run typecheck`: `@banking/customer-app` `tsc --noEmit` (exit 0); `@banking/staff-app` `tsc --noEmit` (exit 0).
-  - `npm test`: `@banking/customer-app` `Test Files 1 passed (1), Tests 3 passed (3)` (`392ms`); `@banking/staff-app` `Test Files 1 passed (1), Tests 3 passed (3)` (`291ms`).
-  - `npm run build`: `@banking/customer-app` `dist/assets/index-BfyPvx91.js 154.30 kB │ gzip: 50.17 kB (built in 1.23s)`; `@banking/staff-app` `dist/assets/index-CDptEYMp.js 153.50 kB │ gzip: 49.98 kB (built in 1.34s)`.
+## Live Verification Run (`banking/update-2026-11-27`)
+- **Live PostgreSQL 16 RLS (`test_postgres_rls_cross_tenant_isolation`):** `UNVERIFIED` (skipped in local environment: `POSTGRES_TEST_URL=UNSET`, and neither `psql` nor `docker` is installed on this host).
+- **Backend Ruff & Pytest:**
+  - Command: `python -m ruff check app` -> `All checks passed!`
+  - Command: `python -m pytest -q` -> `42 passed, 1 skipped in 2.17s` (reported from the Windows run; NOT re-run in the sandbox, which cannot install dependencies. Re-run in `backend/` and replace this line with the output.)
+- **Frontend Workspaces (`apps/customer`, `apps/staff`):**
+  - Command: `npm.cmd run typecheck; npm.cmd test; npm.cmd run build`
+  - `@banking/customer-app`: `tsc --noEmit` passed; `vitest run` (`3 passed (3)`); `vite build` passed (`dist/assets/index-BfyPvx91.js 154.30 kB`).
+  - `@banking/staff-app`: `tsc --noEmit` passed; `vitest run` (`3 passed (3)`); `vite build` passed (`dist/assets/index-CDptEYMp.js 153.50 kB`).

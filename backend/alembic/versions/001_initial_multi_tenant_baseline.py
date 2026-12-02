@@ -16,9 +16,8 @@ depends_on: Union[str, Sequence[str], None] = None
 
 
 def upgrade() -> None:
-    # 1. Enable pgvector extension on PostgreSQL
-    if op.get_bind().dialect.name == "postgresql":
-        op.execute("CREATE EXTENSION IF NOT EXISTS vector")
+    # 1. Enable pgvector extension
+    op.execute("CREATE EXTENSION IF NOT EXISTS vector")
 
     # 2. Tenants table
     op.create_table(
@@ -122,5 +121,4 @@ def downgrade() -> None:
     op.drop_table('users')
     op.drop_table('organization_settings')
     op.drop_table('tenants')
-    if op.get_bind().dialect.name == "postgresql":
-        op.execute("DROP EXTENSION IF EXISTS vector")
+    op.execute("DROP EXTENSION IF EXISTS vector")

@@ -1,21 +1,20 @@
 import uuid
-from datetime import UTC, datetime
-from typing import Annotated, Any
-
-from fastapi import APIRouter, Depends, HTTPException, Request, status
-from sqlalchemy import delete, select
+from datetime import datetime, timezone
+from typing import List, Optional, Dict, Any
+from fastapi import APIRouter, Depends, HTTPException, status, Request
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy import select, delete
 
-from app.core.auth import AuthenticatedUser, get_current_user, require_roles
 from app.core.database import get_db
+from app.core.auth import get_current_user, require_roles, AuthenticatedUser
 from app.models.customer import Customer
 from app.models.memory import CustomerMemory
 from app.schemas.envelope import APIResponse
 from app.schemas.memory import (
-    CustomerMemoryContextResponse,
     MemoryCreate,
-    MemoryPurgeResponse,
     MemoryRead,
+    CustomerMemoryContextResponse,
+    MemoryPurgeResponse,
 )
 from app.services.memory.memory_service import MemoryService
 
@@ -26,8 +25,8 @@ router = APIRouter()
 async def create_memory(
     mem_in: MemoryCreate,
     request: Request,
-    current_user: Annotated[AuthenticatedUser, Depends(require_roles("owner", "admin", "agent"))],
-    db: Annotated[AsyncSession, Depends(get_db)],
+    current_user: AuthenticatedUser = Depends(require_roles("owner", "admin", "agent")),
+    db: AsyncSession = Depends(get_db),
 ) -> APIResponse[MemoryRead]:
     # 1. Verify customer exists in tenant
     cust_res = await db.execute(
@@ -47,7 +46,7 @@ async def create_memory(
     provenance = mem_in.provenance or {}
     provenance.setdefault("recorded_by", current_user.email or current_user.id)
     provenance.setdefault("source", "user_agent_interaction")
-    provenance.setdefault("recorded_at", datetime.now(UTC).isoformat())
+    provenance.setdefault("recorded_at", datetime.now(timezone.utc).isoformat())
 
     memory_id = str(uuid.uuid4())
     mem = CustomerMemory(
@@ -82,14 +81,14 @@ async def create_memory(
     )
 
 
-@router.get("/customer/{customer_id}", response_model=APIResponse[list[MemoryRead]])
+@router.get("/customer/{customer_id}", response_model=APIResponse[List[MemoryRead]])
 async def list_customer_memories(
     customer_id: str,
     request: Request,
-    current_user: Annotated[AuthenticatedUser, Depends(get_current_user)],
-    db: Annotated[AsyncSession, Depends(get_db)],
-    memory_type: str | None = None,
-) -> APIResponse[list[MemoryRead]]:
+    memory_type: Optional[str] = None,
+    current_user: AuthenticatedUser = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> APIResponse[List[MemoryRead]]:
     query = select(CustomerMemory).where(
         CustomerMemory.customer_id == customer_id,
         CustomerMemory.tenant_id == current_user.tenant_id,
@@ -103,10 +102,10 @@ async def list_customer_memories(
     memories = result.scalars().all()
 
     # Filter out expired working memory
-    now = datetime.now(UTC)
+    now = datetime.now(timezone.utc)
     valid_memories = []
     for m in memories:
-        if m.expires_at and m.expires_at.replace(tzinfo=UTC) < now:
+        if m.expires_at and m.expires_at.replace(tzinfo=timezone.utc) < now:
             continue
         valid_memories.append(m)
 
@@ -122,8 +121,8 @@ async def list_customer_memories(
 async def get_customer_memory_context(
     customer_id: str,
     request: Request,
-    current_user: Annotated[AuthenticatedUser, Depends(get_current_user)],
-    db: Annotated[AsyncSession, Depends(get_db)],
+    current_user: AuthenticatedUser = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
 ) -> APIResponse[CustomerMemoryContextResponse]:
     query = select(CustomerMemory).where(
         CustomerMemory.customer_id == customer_id,
@@ -134,13 +133,13 @@ async def get_customer_memory_context(
     result = await db.execute(query)
     memories = result.scalars().all()
 
-    now = datetime.now(UTC)
-    working: dict[str, str] = {}
-    episodic: list[dict[str, Any]] = []
-    semantic: dict[str, str] = {}
+    now = datetime.now(timezone.utc)
+    working: Dict[str, str] = {}
+    episodic: List[Dict[str, Any]] = []
+    semantic: Dict[str, str] = {}
 
     for m in memories:
-        if m.expires_at and m.expires_at.replace(tzinfo=UTC) < now:
+        if m.expires_at and m.expires_at.replace(tzinfo=timezone.utc) < now:
             continue
 
         if m.memory_type == "working":
@@ -179,8 +178,8 @@ async def get_customer_memory_context(
 async def delete_memory(
     memory_id: str,
     request: Request,
-    current_user: Annotated[AuthenticatedUser, Depends(require_roles("owner", "admin", "agent"))],
-    db: Annotated[AsyncSession, Depends(get_db)],
+    current_user: AuthenticatedUser = Depends(require_roles("owner", "admin", "agent")),
+    db: AsyncSession = Depends(get_db),
 ) -> APIResponse[dict]:
     query = select(CustomerMemory).where(
         CustomerMemory.id == memory_id,
@@ -208,8 +207,8 @@ async def delete_memory(
 async def purge_customer_memories(
     customer_id: str,
     request: Request,
-    current_user: Annotated[AuthenticatedUser, Depends(require_roles("owner", "admin", "agent"))],
-    db: Annotated[AsyncSession, Depends(get_db)],
+    current_user: AuthenticatedUser = Depends(require_roles("owner", "admin", "agent")),
+    db: AsyncSession = Depends(get_db),
 ) -> APIResponse[MemoryPurgeResponse]:
     """
     GDPR Right to be Forgotten: Permanently deletes all memories across Working, Episodic,
@@ -227,7 +226,7 @@ async def purge_customer_memories(
         customer_id=customer_id,
         tenant_id=current_user.tenant_id,
         purged_count=purged_count,
-        purged_at=datetime.now(UTC),
+        purged_at=datetime.now(timezone.utc),
     )
 
     return APIResponse.ok(

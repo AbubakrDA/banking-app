@@ -30,12 +30,8 @@ TABLES_TO_DROP = [
 
 
 def upgrade() -> None:
-    is_pg = op.get_bind().dialect.name == "postgresql"
     for table in TABLES_TO_DROP:
-        if is_pg:
-            op.execute(f"DROP TABLE IF EXISTS {table} CASCADE")
-        else:
-            op.execute(f"DROP TABLE IF EXISTS {table}")
+        op.execute(f"DROP TABLE IF EXISTS {table} CASCADE")
 
 
 def downgrade() -> None:

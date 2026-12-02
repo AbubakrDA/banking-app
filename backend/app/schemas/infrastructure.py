@@ -1,5 +1,4 @@
-from typing import Any
-
+from typing import Optional, List, Dict, Any
 from pydantic import BaseModel, ConfigDict
 
 
@@ -10,14 +9,14 @@ class ServiceTelemetryItem(BaseModel):
     type: str
     status: str
     latency: str
-    details: dict[str, Any] | None = None
+    details: Optional[Dict[str, Any]] = None
 
 
 class InfrastructureDashboardResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     overall_status: str
-    services: list[ServiceTelemetryItem]
+    services: List[ServiceTelemetryItem]
     rpo_benchmark: str
     rto_benchmark: str
     last_backup_status: str

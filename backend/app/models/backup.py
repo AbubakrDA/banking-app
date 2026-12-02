@@ -1,9 +1,7 @@
 from datetime import datetime
-from typing import Any
-
-from sqlalchemy import JSON, BigInteger, Boolean, DateTime, ForeignKey, Integer, String, Text
+from typing import Optional, Dict, Any
+from sqlalchemy import String, DateTime, Boolean, ForeignKey, BigInteger, Integer, Text, JSON
 from sqlalchemy.orm import Mapped, mapped_column, relationship
-
 from app.models.base import TimeStampedModel
 
 
@@ -11,7 +9,7 @@ class BackupRecord(TimeStampedModel):
     __tablename__ = "backup_records"
 
     # tenant_id can be None/null for system-wide/cluster backups
-    tenant_id: Mapped[str | None] = mapped_column(
+    tenant_id: Mapped[Optional[str]] = mapped_column(
         String(64),
         ForeignKey("tenants.id", ondelete="CASCADE"),
         nullable=True,
@@ -26,9 +24,9 @@ class BackupRecord(TimeStampedModel):
     is_encrypted: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
     encryption_algorithm: Mapped[str] = mapped_column(String(32), default="AES-256-GCM", nullable=False)
     retention_tier: Mapped[str] = mapped_column(String(32), default="DAILY", nullable=False)  # DAILY, WEEKLY, MONTHLY, MANUAL
-    expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
-    completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
-    meta_data: Mapped[dict[str, Any] | None] = mapped_column(JSON, default=dict, nullable=True)
+    expires_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    completed_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    meta_data: Mapped[Optional[Dict[str, Any]]] = mapped_column(JSON, default=dict, nullable=True)
 
     drills: Mapped[list["RestoreDrill"]] = relationship("RestoreDrill", back_populates="backup", cascade="all, delete-orphan")
 
@@ -42,7 +40,7 @@ class RestoreDrill(TimeStampedModel):
         nullable=False,
         index=True,
     )
-    tenant_id: Mapped[str | None] = mapped_column(
+    tenant_id: Mapped[Optional[str]] = mapped_column(
         String(64),
         ForeignKey("tenants.id", ondelete="CASCADE"),
         nullable=True,
@@ -54,8 +52,8 @@ class RestoreDrill(TimeStampedModel):
     tables_validated: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     records_validated: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     checksum_verified: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
-    drill_notes: Mapped[str | None] = mapped_column(Text, nullable=True)
-    executed_by: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    drill_notes: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    executed_by: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
 
     backup: Mapped["BackupRecord"] = relationship("BackupRecord", back_populates="drills")
 
@@ -63,7 +61,7 @@ class RestoreDrill(TimeStampedModel):
 class BackupRetentionPolicy(TimeStampedModel):
     __tablename__ = "backup_retention_policies"
 
-    tenant_id: Mapped[str | None] = mapped_column(
+    tenant_id: Mapped[Optional[str]] = mapped_column(
         String(64),
         ForeignKey("tenants.id", ondelete="CASCADE"),
         nullable=True,

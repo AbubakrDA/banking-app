@@ -1,12 +1,11 @@
-from typing import Annotated, Any
-
+from typing import Dict, Any
 from fastapi import APIRouter, Depends, Request
 from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.auth import AuthenticatedUser, require_roles, require_surface
 from app.core.config import settings
 from app.core.database import get_db
+from app.core.auth import AuthenticatedUser, require_roles, require_surface
 from app.schemas.envelope import APIResponse
 from app.services.integrations.registry import IntegrationRegistry
 
@@ -25,12 +24,12 @@ class AgentCashInRequest(BaseModel):
     currency: str = Field("SDG", min_length=3, max_length=3)
 
 
-@router.get("/status", response_model=APIResponse[dict[str, Any]])
+@router.get("/status", response_model=APIResponse[Dict[str, Any]])
 async def integration_status(
     request: Request,
-    current_user: Annotated[AuthenticatedUser, Depends(require_surface("staff"))],
-    _role: Annotated[AuthenticatedUser, Depends(require_roles("employee", "risk_officer", "admin"))],
-) -> APIResponse[dict[str, Any]]:
+    current_user: AuthenticatedUser = Depends(require_surface("staff")),
+    _role: AuthenticatedUser = Depends(require_roles("employee", "risk_officer", "admin")),
+) -> APIResponse[Dict[str, Any]]:
     return APIResponse.ok(
         data={
             "mobile_money_enabled": settings.ENABLE_MOBILE_MONEY_INTEGRATION,
@@ -44,14 +43,14 @@ async def integration_status(
     )
 
 
-@router.post("/mobile-money/payout", response_model=APIResponse[dict[str, Any]])
+@router.post("/mobile-money/payout", response_model=APIResponse[Dict[str, Any]])
 async def mobile_money_payout(
     payload: MobileMoneyPayoutRequest,
     request: Request,
-    current_user: Annotated[AuthenticatedUser, Depends(require_surface("both"))],
-    _role: Annotated[AuthenticatedUser, Depends(require_roles("customer", "employee", "admin"))],
-    db: Annotated[AsyncSession, Depends(get_db)],
-) -> APIResponse[dict[str, Any]]:
+    current_user: AuthenticatedUser = Depends(require_surface("both")),
+    _role: AuthenticatedUser = Depends(require_roles("customer", "employee", "admin")),
+    db: AsyncSession = Depends(get_db),
+) -> APIResponse[Dict[str, Any]]:
     res = await IntegrationRegistry.call_mobile_money_payout(
         db,
         current_user,
@@ -66,14 +65,14 @@ async def mobile_money_payout(
     )
 
 
-@router.post("/agent-network/cash-in", response_model=APIResponse[dict[str, Any]])
+@router.post("/agent-network/cash-in", response_model=APIResponse[Dict[str, Any]])
 async def agent_network_cash_in(
     payload: AgentCashInRequest,
     request: Request,
-    current_user: Annotated[AuthenticatedUser, Depends(require_surface("staff"))],
-    _role: Annotated[AuthenticatedUser, Depends(require_roles("employee", "admin"))],
-    db: Annotated[AsyncSession, Depends(get_db)],
-) -> APIResponse[dict[str, Any]]:
+    current_user: AuthenticatedUser = Depends(require_surface("staff")),
+    _role: AuthenticatedUser = Depends(require_roles("employee", "admin")),
+    db: AsyncSession = Depends(get_db),
+) -> APIResponse[Dict[str, Any]]:
     res = await IntegrationRegistry.call_agent_network_cash_in(
         db,
         current_user,

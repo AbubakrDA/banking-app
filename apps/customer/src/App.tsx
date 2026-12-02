@@ -7,7 +7,6 @@ import {
   BankTransaction,
   BankTransfer,
   ChatResponse,
-  DeploymentMode,
   formatMinorCurrency,
   Language,
   setAccessToken,
@@ -40,7 +39,6 @@ export const App: React.FC = () => {
   const [chatInput, setChatInput] = useState('');
   const [chatReply, setChatReply] = useState<ChatResponse | null>(null);
   const [policyModalOpen, setPolicyModalOpen] = useState(false);
-  const [deploymentMode, setDeploymentMode] = useState<DeploymentMode>('native');
 
   useEffect(() => {
     applyDocumentDirection(lang);
@@ -300,38 +298,6 @@ export const App: React.FC = () => {
                 </button>
               </div>
             ))}
-          </section>
-
-          <section aria-label="deployment-setup-section">
-            <h2>{t.deploymentQuestion}</h2>
-            {(['docker', 'native', 'cloud'] as DeploymentMode[]).map((mode) => (
-              <label key={mode} style={{ display: 'block', marginBottom: 8 }}>
-                <input
-                  type="radio"
-                  name="customer-deployment-mode"
-                  value={mode}
-                  checked={deploymentMode === mode}
-                  onChange={() => setDeploymentMode(mode)}
-                />{' '}
-                <strong>
-                  {mode === 'docker'
-                    ? t.deploymentDockerLabel
-                    : mode === 'native'
-                      ? t.deploymentNativeLabel
-                      : t.deploymentCloudLabel}
-                </strong>
-                <div>
-                  <small>
-                    {mode === 'docker'
-                      ? t.deploymentDockerDesc
-                      : mode === 'native'
-                        ? t.deploymentNativeDesc
-                        : t.deploymentCloudDesc}
-                  </small>
-                </div>
-              </label>
-            ))}
-            {deploymentMode === 'cloud' && <p role="status">{t.deploymentCloudNotice}</p>}
           </section>
 
           <section aria-label="chat-section">

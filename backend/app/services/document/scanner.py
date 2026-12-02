@@ -1,11 +1,10 @@
-import hashlib
 import os
 import re
-import socket
 import struct
+import socket
+import hashlib
 from abc import ABC, abstractmethod
-from typing import ClassVar
-
+from typing import Tuple, Optional
 from app.core.config import settings
 
 
@@ -13,7 +12,7 @@ class MalwareScanner(ABC):
     """Abstract interface for malware scanning backends."""
 
     @abstractmethod
-    def scan(self, content: bytes, filename: str) -> tuple[bool, str | None]:
+    def scan(self, content: bytes, filename: str) -> Tuple[bool, Optional[str]]:
         """Return (is_clean, threat_reason)."""
         raise NotImplementedError
 
@@ -25,7 +24,7 @@ class ClamAVScanner(MalwareScanner):
         self,
         host: str = "localhost",
         port: int = 3310,
-        unix_socket: str | None = None,
+        unix_socket: Optional[str] = None,
         timeout: float = 5.0,
     ) -> None:
         self.host = host
@@ -33,7 +32,7 @@ class ClamAVScanner(MalwareScanner):
         self.unix_socket = unix_socket
         self.timeout = timeout
 
-    def scan(self, content: bytes, filename: str) -> tuple[bool, str | None]:
+    def scan(self, content: bytes, filename: str) -> Tuple[bool, Optional[str]]:
         try:
             if self.unix_socket and hasattr(socket, "AF_UNIX"):
                 sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
@@ -66,7 +65,7 @@ class ClamAVScanner(MalwareScanner):
             if "FOUND" in decoded:
                 return False, f"ClamAV threat detected: {decoded}"
             return False, f"ClamAV unexpected response (fail-closed): {decoded}"
-        except Exception as exc:  # noqa: BLE001 - fail-closed malware scanner quarantines on any unexpected scanner or protocol error
+        except Exception as exc:
             # Fail closed: unreachable scanner quarantines the upload
             return False, f"Malware scanner unreachable (fail-closed quarantine): {type(exc).__name__}"
 
@@ -81,14 +80,14 @@ class DocumentScanner:
     5. ClamAV clamd scanning behind MalwareScanner interface (fail-closed in staging/production)
     """
 
-    ALLOWED_MIME_TYPES: ClassVar[dict[str, list[str]]] = {
+    ALLOWED_MIME_TYPES = {
         "application/pdf": [".pdf"],
         "image/png": [".png"],
         "image/jpeg": [".jpg", ".jpeg"],
         "image/webp": [".webp"],
     }
 
-    MAGIC_BYTE_SIGNATURES: ClassVar[list[tuple[bytes, str]]] = [
+    MAGIC_BYTE_SIGNATURES = [
         (b"%PDF-", "application/pdf"),
         (b"\x89PNG\r\n\x1a\n", "image/png"),
         (b"\xff\xd8\xff", "image/jpeg"),
@@ -108,7 +107,7 @@ class DocumentScanner:
         return safe_name if safe_name else "uploaded_document"
 
     @classmethod
-    def validate_magic_bytes(cls, content: bytes, filename: str) -> tuple[bool, str | None, str | None]:
+    def validate_magic_bytes(cls, content: bytes, filename: str) -> Tuple[bool, Optional[str], Optional[str]]:
         if not content:
             return False, None, "File content is empty."
 
@@ -118,8 +117,9 @@ class DocumentScanner:
                 detected_mime = mime
                 break
 
-        if not detected_mime and len(content) >= 12 and content[0:4] == b"RIFF" and content[8:12] == b"WEBP":
-            detected_mime = "image/webp"
+        if not detected_mime and len(content) >= 12:
+            if content[0:4] == b"RIFF" and content[8:12] == b"WEBP":
+                detected_mime = "image/webp"
 
         if not detected_mime:
             return False, None, "File signature does not match any approved format (PDF, PNG, JPG, WebP)."
@@ -136,7 +136,7 @@ class DocumentScanner:
         return True, detected_mime, None
 
     @classmethod
-    def get_scanner(cls) -> MalwareScanner | None:
+    def get_scanner(cls) -> Optional[MalwareScanner]:
         if settings.CLAMAV_ENABLED or settings.ENVIRONMENT in ("staging", "production"):
             return ClamAVScanner(
                 host=settings.CLAMAV_HOST,
@@ -150,8 +150,8 @@ class DocumentScanner:
         cls,
         content: bytes,
         filename: str,
-        scanner: MalwareScanner | None = None,
-    ) -> tuple[bool, str | None]:
+        scanner: Optional[MalwareScanner] = None,
+    ) -> Tuple[bool, Optional[str]]:
         # 1. EICAR Standard Antivirus Test Signature (full file)
         if cls.EICAR_SIGNATURE in content:
             return False, "EICAR antivirus test file detected. Quarantined."
@@ -161,7 +161,7 @@ class DocumentScanner:
             return False, "Disguised Windows executable binary detected (MZ header)."
         if content.startswith(b"\x7fELF"):
             return False, "Disguised Linux executable binary detected (ELF header)."
-        if content.startswith((b"\xca\xfe\xba\xbe", b"\xfe\xed\xfa")):
+        if content.startswith(b"\xca\xfe\xba\xbe") or content.startswith(b"\xfe\xed\xfa"):
             return False, "Disguised executable binary detected (Mach-O header)."
 
         # 3. Full-file embedded script / XSS scan

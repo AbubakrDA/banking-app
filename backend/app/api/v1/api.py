@@ -1,21 +1,20 @@
 from fastapi import APIRouter
-
 from app.api.v1.endpoints import (
-    accounts,
-    admin,
-    approvals,
-    audit,
-    auth,
-    cards,
-    chat,
-    customers,
     health,
-    integrations,
-    policies,
-    risk,
     tenants,
+    auth,
+    accounts,
     transactions,
     transfers,
+    cards,
+    customers,
+    risk,
+    approvals,
+    policies,
+    audit,
+    admin,
+    integrations,
+    chat,
 )
 
 api_router = APIRouter()

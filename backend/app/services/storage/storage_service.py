@@ -1,4 +1,5 @@
 from pathlib import Path
+from typing import Tuple
 
 
 class StorageService:
@@ -32,7 +33,7 @@ class StorageService:
         return f"documents/{document_id}/{safe_name}"
 
     @classmethod
-    def store_file(cls, tenant_id: str, document_id: str, filename: str, content: bytes) -> tuple[str, str]:
+    def store_file(cls, tenant_id: str, document_id: str, filename: str, content: bytes) -> Tuple[str, str]:
         key = cls.build_key(document_id, filename)
         saved = cls.save_bytes(tenant_id, key, content)
         return key, saved
