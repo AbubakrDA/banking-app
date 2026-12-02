@@ -383,3 +383,14 @@ Created `docs/architecture/edge.md` documenting hosting infrastructure requireme
 - Frontend (`npm run typecheck && npm test && npm run build`): `frontend exit=0`
 
 Status: **PASSED**
+
+---
+
+## Re-land Gate 3: CI PostgreSQL 16 + pgvector RLS Configuration
+
+Updated `.github/workflows/ci-security-and-tests.yml` to run live PostgreSQL 16 (`pgvector/pgvector:pg16`) Row-Level Security integration testing under a non-superuser role:
+- Added `"reland/**"` to `on.push.branches`.
+- Added step `Run Alembic migrations & configure non-superuser app_user for RLS`:
+  - Waits for PostgreSQL 16 readiness and executes `python -m alembic upgrade head` against `banking_ai_test`.
+  - Creates non-superuser, non-table-owner role `app_user` (`NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE`), grants table/sequence privileges on `public`, and seeds `tenant_a_rls` and `tenant_b_rls` in `tenants` to satisfy the `customers.tenant_id -> tenants.id` foreign key without weakening RLS.
+- Updated `POSTGRES_TEST_URL` on the pytest step to `postgresql+asyncpg://app_user:app_user_ci_password@localhost:5432/banking_ai_test` and added explicit `python -m pytest tests/test_rls_postgres_integration.py -v -rs` logging.
