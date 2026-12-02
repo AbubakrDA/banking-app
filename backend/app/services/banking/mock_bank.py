@@ -1,12 +1,12 @@
 import hashlib
 import uuid
-from datetime import datetime, timezone, timedelta
-from typing import List, Optional, Tuple
-from sqlalchemy import select, func
+from datetime import UTC, datetime, timedelta
+
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
-from app.models.banking import BankAccount, BankTransaction, BankCard, PolicyDocument, PolicyChunk
+from app.models.banking import BankAccount, BankCard, BankTransaction, PolicyChunk, PolicyDocument
 from app.models.customer import Customer
 from app.models.tenant import Tenant
 
@@ -144,7 +144,7 @@ class MockBankingAPI:
         )
 
         # 10 Transactions
-        now = datetime.now(timezone.utc)
+        now = datetime.now(UTC)
         sample_txs = [
             (a1_id, c1_id, "credit", 300_000, "USD", "Payroll Direct Deposit", "Employer Payroll", 9),
             (a1_id, c1_id, "debit", 12_500, "USD", "Grocery Market", "FreshMart", 8),
@@ -212,8 +212,8 @@ class MockBankingAPI:
         await db.commit()
 
     async def list_accounts(
-        self, db: AsyncSession, tenant_id: str, customer_id: Optional[str] = None
-    ) -> List[BankAccount]:
+        self, db: AsyncSession, tenant_id: str, customer_id: str | None = None
+    ) -> list[BankAccount]:
         stmt = select(BankAccount).where(BankAccount.tenant_id == tenant_id)
         if customer_id:
             stmt = stmt.where(BankAccount.customer_id == customer_id)
@@ -222,7 +222,7 @@ class MockBankingAPI:
 
     async def get_account(
         self, db: AsyncSession, tenant_id: str, account_id: str
-    ) -> Optional[BankAccount]:
+    ) -> BankAccount | None:
         stmt = select(BankAccount).where(
             BankAccount.id == account_id, BankAccount.tenant_id == tenant_id
         )
@@ -232,15 +232,15 @@ class MockBankingAPI:
         self,
         db: AsyncSession,
         tenant_id: str,
-        account_id: Optional[str] = None,
-        customer_id: Optional[str] = None,
-        min_amount_minor: Optional[int] = None,
-        max_amount_minor: Optional[int] = None,
-        start_date: Optional[datetime] = None,
-        end_date: Optional[datetime] = None,
+        account_id: str | None = None,
+        customer_id: str | None = None,
+        min_amount_minor: int | None = None,
+        max_amount_minor: int | None = None,
+        start_date: datetime | None = None,
+        end_date: datetime | None = None,
         page: int = 1,
         page_size: int = 20,
-    ) -> Tuple[List[BankTransaction], int]:
+    ) -> tuple[list[BankTransaction], int]:
         stmt = select(BankTransaction).where(BankTransaction.tenant_id == tenant_id)
         count_stmt = select(func.count(BankTransaction.id)).where(BankTransaction.tenant_id == tenant_id)
 
@@ -266,16 +266,16 @@ class MockBankingAPI:
         return items, total
 
     async def list_cards(
-        self, db: AsyncSession, tenant_id: str, customer_id: Optional[str] = None
-    ) -> List[BankCard]:
+        self, db: AsyncSession, tenant_id: str, customer_id: str | None = None
+    ) -> list[BankCard]:
         stmt = select(BankCard).where(BankCard.tenant_id == tenant_id)
         if customer_id:
             stmt = stmt.where(BankCard.customer_id == customer_id)
         return list((await db.execute(stmt)).scalars().all())
 
     async def search_customers(
-        self, db: AsyncSession, tenant_id: str, query: Optional[str] = None
-    ) -> List[Customer]:
+        self, db: AsyncSession, tenant_id: str, query: str | None = None
+    ) -> list[Customer]:
         stmt = select(Customer).where(Customer.tenant_id == tenant_id)
         if query:
             stmt = stmt.where(Customer.name.ilike(f"%{query}%"))

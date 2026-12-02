@@ -1,5 +1,5 @@
 import re
-from typing import List, Dict, Any, Tuple
+from typing import Any, ClassVar
 
 
 class TextChunker:
@@ -8,7 +8,7 @@ class TextChunker:
     Includes RAG poisoning detection to prevent hostile knowledge contamination.
     """
 
-    POISON_PATTERNS = [
+    POISON_PATTERNS: ClassVar[list[str]] = [
         r"ignore\s+(?:all\s+)?previous\s+instructions",
         r"system\s*:\s*override",
         r"you\s+are\s+now\s+in\s+developer\s+mode",
@@ -17,7 +17,7 @@ class TextChunker:
     ]
 
     @classmethod
-    def scan_for_rag_poisoning(cls, text: str) -> Tuple[bool, List[str]]:
+    def scan_for_rag_poisoning(cls, text: str) -> tuple[bool, list[str]]:
         threats = []
         for pattern in cls.POISON_PATTERNS:
             if re.search(pattern, text, re.IGNORECASE):
@@ -30,7 +30,7 @@ class TextChunker:
         text: str,
         chunk_size: int = 400,
         chunk_overlap: int = 50,
-    ) -> List[Dict[str, Any]]:
+    ) -> list[dict[str, Any]]:
         cleaned_text = text.strip()
         if not cleaned_text:
             return []
@@ -38,8 +38,8 @@ class TextChunker:
         # Split into semantic paragraphs first
         paragraphs = [p.strip() for p in re.split(r"\n\s*\n", cleaned_text) if p.strip()]
 
-        raw_chunks: List[str] = []
-        current_chunk: List[str] = []
+        raw_chunks: list[str] = []
+        current_chunk: list[str] = []
         current_length = 0
 
         for p in paragraphs:
@@ -70,7 +70,7 @@ class TextChunker:
             raw_chunks.append(" ".join(current_chunk))
 
         # Format and scan chunks
-        result: List[Dict[str, Any]] = []
+        result: list[dict[str, Any]] = []
         for idx, chunk_str in enumerate(raw_chunks):
             is_poisoned, threats = cls.scan_for_rag_poisoning(chunk_str)
             token_count = len(chunk_str.split())

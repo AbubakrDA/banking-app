@@ -1,32 +1,33 @@
 import uuid
-from typing import List, Optional
-from fastapi import APIRouter, Depends, HTTPException, status, Request, Query
-from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select
+from typing import Annotated
 
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.core.auth import AuthenticatedUser, get_current_user, require_roles
 from app.core.database import get_db
-from app.core.auth import get_current_user, require_roles, AuthenticatedUser
-from app.models.tool import ToolExecution, MCPServerConfig
+from app.models.tool import MCPServerConfig, ToolExecution
 from app.schemas.envelope import APIResponse
 from app.schemas.tool import (
+    MCPServerConfigCreate,
+    MCPServerConfigRead,
+    ToolApprovalDecisionRequest,
     ToolDefinitionRead,
     ToolExecuteRequest,
     ToolExecuteResponse,
-    ToolApprovalDecisionRequest,
     ToolExecutionRead,
-    MCPServerConfigCreate,
-    MCPServerConfigRead,
 )
 from app.services.tools.gateway import ToolGatewayService
 
 router = APIRouter()
 
 
-@router.get("", response_model=APIResponse[List[ToolDefinitionRead]])
+@router.get("", response_model=APIResponse[list[ToolDefinitionRead]])
 async def list_registered_tools(
     request: Request,
-    current_user: AuthenticatedUser = Depends(require_roles("owner", "admin", "agent")),
-) -> APIResponse[List[ToolDefinitionRead]]:
+    current_user: Annotated[AuthenticatedUser, Depends(require_roles("owner", "admin", "agent"))],
+) -> APIResponse[list[ToolDefinitionRead]]:
     """List all registered tools in the Tool Gateway with schemas and risk classifications."""
     tools = ToolGatewayService.list_tools()
     return APIResponse.ok(
@@ -40,8 +41,8 @@ async def list_registered_tools(
 async def execute_tool(
     exec_in: ToolExecuteRequest,
     request: Request,
-    current_user: AuthenticatedUser = Depends(get_current_user),
-    db: AsyncSession = Depends(get_db),
+    current_user: Annotated[AuthenticatedUser, Depends(get_current_user)],
+    db: Annotated[AsyncSession, Depends(get_db)],
 ) -> APIResponse[ToolExecuteResponse]:
     """
     Execute tool through Governed Tool Gateway.
@@ -73,14 +74,14 @@ async def execute_tool(
         )
 
 
-@router.get("/executions", response_model=APIResponse[List[ToolExecutionRead]])
+@router.get("/executions", response_model=APIResponse[list[ToolExecutionRead]])
 async def list_executions(
     request: Request,
-    status_filter: Optional[str] = Query(None, alias="status"),
-    tool_name: Optional[str] = None,
-    current_user: AuthenticatedUser = Depends(require_roles("owner", "admin", "agent")),
-    db: AsyncSession = Depends(get_db),
-) -> APIResponse[List[ToolExecutionRead]]:
+    current_user: Annotated[AuthenticatedUser, Depends(require_roles("owner", "admin", "agent"))],
+    db: Annotated[AsyncSession, Depends(get_db)],
+    status_filter: Annotated[str | None, Query(alias="status")] = None,
+    tool_name: str | None = None,
+) -> APIResponse[list[ToolExecutionRead]]:
     """List tool execution audit log entries."""
     query = select(ToolExecution).where(ToolExecution.tenant_id == current_user.tenant_id)
     if status_filter:
@@ -103,8 +104,8 @@ async def list_executions(
 async def get_execution_detail(
     execution_id: str,
     request: Request,
-    current_user: AuthenticatedUser = Depends(require_roles("owner", "admin", "agent")),
-    db: AsyncSession = Depends(get_db),
+    current_user: Annotated[AuthenticatedUser, Depends(require_roles("owner", "admin", "agent"))],
+    db: Annotated[AsyncSession, Depends(get_db)],
 ) -> APIResponse[ToolExecutionRead]:
     """Retrieve full audit detail for a specific tool execution."""
     res = await db.execute(
@@ -131,8 +132,8 @@ async def get_execution_detail(
 async def approve_tool_execution(
     execution_id: str,
     request: Request,
-    current_user: AuthenticatedUser = Depends(require_roles(["owner", "admin"])),
-    db: AsyncSession = Depends(get_db),
+    current_user: Annotated[AuthenticatedUser, Depends(require_roles(["owner", "admin"]))],
+    db: Annotated[AsyncSession, Depends(get_db)],
 ) -> APIResponse[ToolExecuteResponse]:
     """Supervisor approval gate: approves and executes a pending high-risk tool call."""
     try:
@@ -165,8 +166,8 @@ async def reject_tool_execution(
     execution_id: str,
     decision_in: ToolApprovalDecisionRequest,
     request: Request,
-    current_user: AuthenticatedUser = Depends(require_roles(["owner", "admin"])),
-    db: AsyncSession = Depends(get_db),
+    current_user: Annotated[AuthenticatedUser, Depends(require_roles(["owner", "admin"]))],
+    db: Annotated[AsyncSession, Depends(get_db)],
 ) -> APIResponse[ToolExecuteResponse]:
     """Supervisor rejection gate: rejects a pending high-risk tool call."""
     try:
@@ -195,12 +196,12 @@ async def reject_tool_execution(
         )
 
 
-@router.get("/mcp-servers", response_model=APIResponse[List[MCPServerConfigRead]])
+@router.get("/mcp-servers", response_model=APIResponse[list[MCPServerConfigRead]])
 async def list_mcp_servers(
     request: Request,
-    current_user: AuthenticatedUser = Depends(require_roles("owner", "admin", "agent")),
-    db: AsyncSession = Depends(get_db),
-) -> APIResponse[List[MCPServerConfigRead]]:
+    current_user: Annotated[AuthenticatedUser, Depends(require_roles("owner", "admin", "agent"))],
+    db: Annotated[AsyncSession, Depends(get_db)],
+) -> APIResponse[list[MCPServerConfigRead]]:
     """List registered Model Context Protocol (MCP) servers."""
     res = await db.execute(
         select(MCPServerConfig).where(MCPServerConfig.tenant_id == current_user.tenant_id)
@@ -217,8 +218,8 @@ async def list_mcp_servers(
 async def register_mcp_server(
     server_in: MCPServerConfigCreate,
     request: Request,
-    current_user: AuthenticatedUser = Depends(require_roles("owner", "admin")),
-    db: AsyncSession = Depends(get_db),
+    current_user: Annotated[AuthenticatedUser, Depends(require_roles("owner", "admin"))],
+    db: Annotated[AsyncSession, Depends(get_db)],
 ) -> APIResponse[MCPServerConfigRead]:
     """Register a new external MCP server and mock initial tool discovery."""
     discovered = [

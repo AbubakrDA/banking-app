@@ -17,3 +17,9 @@
    Pluggable `OptimisationProvider` interface with a zero-dependency deterministic `RuleBasedAllocationBaseline` (integer minor units). Open items awaiting bank confirmation before any solver or domain rules are implemented:
    - *Open Item OR-1:* Branch/ATM/agent-network cash liquidity replenishment targets and SLAs.
    - *Open Item OR-2:* FX / treasury routing constraints (deferred until CBOS & sanctions decisions are finalized).
+8. **Hybrid LLM Routing Flag (`ENABLE_EXTERNAL_LLM`, default `False`):**
+   Requests containing PII tokens from `RedactionService` are marked sensitive and always routed to the self-hosted provider (`SelfHostedStubProvider`). Non-sensitive, sanitised reasoning requests route to `ExternalStubProvider` only when `ENABLE_EXTERNAL_LLM=True` (default `False`).
+   - *Open Item LLM-1 (Compliance Open):* Choosing the real external LLM vendor/provider and finalizing its Data Processing Agreement (DPA), residency, and non-retention terms is a bank/compliance decision, still open. No external vendor SDK or API key is integrated or committed.
+9. **Deterministic Non-Security Feature Hashing (`VectorEmbedder`) — *Needs Reviewer Acceptance*:**
+   The MD5 calls in `backend/app/services/rag/embedder.py` (lines 27 and 36) use `usedforsecurity=False` because embeddings are persisted in the database, and switching the hash algorithm would change existing vectors and break similarity compatibility with already-indexed chunks.
+   - *Reviewer Acceptance Required:* Needs reviewer acceptance that non-security `hashlib.md5(..., usedforsecurity=False)` remains acceptable rather than re-indexing all embeddings with SHA-256.

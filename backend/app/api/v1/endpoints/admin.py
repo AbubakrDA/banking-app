@@ -1,15 +1,16 @@
-from typing import List
+from typing import Annotated
+
 from fastapi import APIRouter, Depends, Request
 from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.database import get_db
+from app.core.auth import BANKING_ROLES, AuthenticatedUser, require_roles, require_surface
 from app.core.config import settings
-from app.core.auth import AuthenticatedUser, require_roles, require_surface, BANKING_ROLES
+from app.core.database import get_db
 from app.models.user import User
-from app.schemas.envelope import APIResponse
 from app.schemas.auth import UserRead
+from app.schemas.envelope import APIResponse
 
 router = APIRouter()
 
@@ -18,16 +19,16 @@ class BankingSystemConfigRead(BaseModel):
     environment: str
     high_risk_transfer_minor: int
     llm_provider: str
-    roles: List[str]
+    roles: list[str]
 
 
-@router.get("/users", response_model=APIResponse[List[UserRead]])
+@router.get("/users", response_model=APIResponse[list[UserRead]])
 async def list_admin_users(
     request: Request,
-    _surface: AuthenticatedUser = Depends(require_surface("staff")),
-    current_user: AuthenticatedUser = Depends(require_roles("admin")),
-    db: AsyncSession = Depends(get_db),
-) -> APIResponse[List[UserRead]]:
+    _surface: Annotated[AuthenticatedUser, Depends(require_surface("staff"))],
+    current_user: Annotated[AuthenticatedUser, Depends(require_roles("admin"))],
+    db: Annotated[AsyncSession, Depends(get_db)],
+) -> APIResponse[list[UserRead]]:
     res = await db.execute(
         select(User).where(User.tenant_id == current_user.tenant_id)
     )
@@ -42,8 +43,8 @@ async def list_admin_users(
 @router.get("/config", response_model=APIResponse[BankingSystemConfigRead])
 async def get_admin_config(
     request: Request,
-    _surface: AuthenticatedUser = Depends(require_surface("staff")),
-    current_user: AuthenticatedUser = Depends(require_roles("admin")),
+    _surface: Annotated[AuthenticatedUser, Depends(require_surface("staff"))],
+    current_user: Annotated[AuthenticatedUser, Depends(require_roles("admin"))],
 ) -> APIResponse[BankingSystemConfigRead]:
     return APIResponse.ok(
         data=BankingSystemConfigRead(

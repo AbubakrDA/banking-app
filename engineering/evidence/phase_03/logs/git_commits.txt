@@ -1,0 +1,48 @@
+commit 3d3655bbc9465f911c448e06b8dd0545222c189e
+Author: Verdent Agent <agent@verdent.local>
+Date:   Tue Dec 1 21:15:48 2026 +0200
+
+    feat(tools): add accounts domain tool server and inventory
+    
+    Co-Authored-By: Claude Haiku 5.5 <noreply@anthropic.com>
+    
+    Claude-Session: https://claude.ai/code/session_018SrHhkHgJ5tLisyD9Pm723
+
+ backend/app/services/banking/service.py        |  29 +++++
+ backend/app/services/tools/domains/__init__.py |   5 +
+ backend/app/services/tools/domains/accounts.py | 149 +++++++++++++++++++++++++
+ docs/architecture/tool-inventory.md            |  34 ++++++
+ 4 files changed, 217 insertions(+)
+
+---
+
+commit e0edd312a9284569947e3a9738fa49dcb82ad428
+Author: Verdent Agent <agent@verdent.local>
+Date:   Tue Dec 1 21:15:48 2026 +0200
+
+    feat(tools): add transactions domain tool server
+    
+    Co-Authored-By: Claude Haiku 5.5 <noreply@anthropic.com>
+    
+    Claude-Session: https://claude.ai/code/session_018SrHhkHgJ5tLisyD9Pm723
+
+ backend/app/services/tools/domains/transactions.py | 179 +++++++++++++++++++++
+ 1 file changed, 179 insertions(+)
+
+---
+
+commit ff808294c13983666ba5a200963e34de164e48e1
+Author: Verdent Agent <agent@verdent.local>
+Date:   Tue Dec 1 21:15:48 2026 +0200
+
+    feat(tools): add credit domain tool server and domain tests
+    
+    Co-Authored-By: Claude Haiku 5.5 <noreply@anthropic.com>
+    
+    Claude-Session: https://claude.ai/code/session_018SrHhkHgJ5tLisyD9Pm723
+
+ backend/app/services/tools/domains/credit.py | 131 ++++++++++++++++++
+ backend/app/services/tools/gateway.py        |  78 +++--------
+ backend/tests/test_domain_tools.py           | 194 +++++++++++++++++++++++++++
+ docs/conversion/agent-design-evidence.md     |  45 +++++++
+ 4 files changed, 388 insertions(+), 60 deletions(-)

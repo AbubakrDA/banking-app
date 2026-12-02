@@ -1,10 +1,10 @@
 import re
 from dataclasses import dataclass
-from typing import List
+
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models.banking import PolicyDocument, PolicyChunk
+from app.models.banking import PolicyChunk, PolicyDocument
 
 
 @dataclass
@@ -38,7 +38,7 @@ class PolicyRetrievalService:
         tenant_id: str,
         query: str,
         top_k: int = 3,
-    ) -> List[PolicyCitation]:
+    ) -> list[PolicyCitation]:
         tokens = {t.lower() for t in _TOKEN_RE.findall(query) if t.lower() not in _STOPWORDS}
         if not tokens:
             return []
@@ -53,7 +53,7 @@ class PolicyRetrievalService:
         )
         rows = (await db.execute(stmt)).all()
 
-        scored: List[tuple[int, PolicyChunk, PolicyDocument]] = []
+        scored: list[tuple[int, PolicyChunk, PolicyDocument]] = []
         for chunk, doc in rows:
             haystack = f"{doc.title} {chunk.content}".lower()
             overlap = sum(1 for tok in tokens if tok in haystack)

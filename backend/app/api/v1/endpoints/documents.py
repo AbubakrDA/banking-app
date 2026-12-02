@@ -1,21 +1,33 @@
+import logging
 import uuid
-from typing import Optional
-from fastapi import APIRouter, Depends, HTTPException, status, Request, UploadFile, File, Form, Response
-from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select
+from typing import Annotated
 
-from app.core.database import get_db
-from app.core.auth import get_current_user, AuthenticatedUser
-from app.models.document import Document
-from app.schemas.envelope import APIResponse
-from app.schemas.document import (
-    DocumentUploadResponse,
-    DocumentRead,
-    DocumentListResponse,
+from fastapi import (
+    APIRouter,
+    Depends,
+    File,
+    Form,
+    HTTPException,
+    Request,
+    Response,
+    UploadFile,
+    status,
 )
-from app.services.storage.storage_service import StorageService
-from app.services.document.scanner import DocumentScanner
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.core.auth import AuthenticatedUser, get_current_user
+from app.core.database import get_db
+from app.models.document import Document
+from app.schemas.document import (
+    DocumentListResponse,
+    DocumentRead,
+    DocumentUploadResponse,
+)
+from app.schemas.envelope import APIResponse
 from app.services.document.extractor import DocumentExtractor
+from app.services.document.scanner import DocumentScanner
+from app.services.storage.storage_service import StorageService
 
 router = APIRouter()
 
@@ -25,11 +37,11 @@ MAX_FILE_SIZE_BYTES = 10 * 1024 * 1024  # 10 MB limit
 @router.post("/upload", response_model=APIResponse[DocumentUploadResponse])
 async def upload_document(
     request: Request,
-    file: UploadFile = File(...),
-    conversation_id: Optional[str] = Form(None),
-    customer_id: Optional[str] = Form(None),
-    current_user: AuthenticatedUser = Depends(get_current_user),
-    db: AsyncSession = Depends(get_db),
+    file: Annotated[UploadFile, File(...)],
+    current_user: Annotated[AuthenticatedUser, Depends(get_current_user)],
+    db: Annotated[AsyncSession, Depends(get_db)],
+    conversation_id: Annotated[str | None, Form()] = None,
+    customer_id: Annotated[str | None, Form()] = None,
 ) -> APIResponse[DocumentUploadResponse]:
     # 1. Read file content
     content = await file.read()
@@ -134,10 +146,10 @@ async def upload_document(
 @router.get("", response_model=APIResponse[DocumentListResponse])
 async def list_documents(
     request: Request,
-    conversation_id: Optional[str] = None,
-    status_filter: Optional[str] = None,
-    current_user: AuthenticatedUser = Depends(get_current_user),
-    db: AsyncSession = Depends(get_db),
+    current_user: Annotated[AuthenticatedUser, Depends(get_current_user)],
+    db: Annotated[AsyncSession, Depends(get_db)],
+    conversation_id: str | None = None,
+    status_filter: str | None = None,
 ) -> APIResponse[DocumentListResponse]:
     query = select(Document).where(Document.tenant_id == current_user.tenant_id)
     if conversation_id:
@@ -167,8 +179,8 @@ async def list_documents(
 async def get_document(
     document_id: str,
     request: Request,
-    current_user: AuthenticatedUser = Depends(get_current_user),
-    db: AsyncSession = Depends(get_db),
+    current_user: Annotated[AuthenticatedUser, Depends(get_current_user)],
+    db: Annotated[AsyncSession, Depends(get_db)],
 ) -> APIResponse[DocumentRead]:
     result = await db.execute(
         select(Document).where(Document.id == document_id, Document.tenant_id == current_user.tenant_id)
@@ -194,10 +206,10 @@ async def get_document(
 @router.get("/{document_id}/download")
 async def download_document(
     document_id: str,
-    expires: Optional[int] = None,
-    signature: Optional[str] = None,
-    current_user: Optional[AuthenticatedUser] = Depends(get_current_user),
-    db: AsyncSession = Depends(get_db),
+    current_user: Annotated[AuthenticatedUser | None, Depends(get_current_user)],
+    db: Annotated[AsyncSession, Depends(get_db)],
+    expires: int | None = None,
+    signature: str | None = None,
 ) -> Response:
     # 1. Fetch document
     query = select(Document).where(Document.id == document_id)
@@ -248,8 +260,8 @@ async def download_document(
 async def delete_document(
     document_id: str,
     request: Request,
-    current_user: AuthenticatedUser = Depends(get_current_user),
-    db: AsyncSession = Depends(get_db),
+    current_user: Annotated[AuthenticatedUser, Depends(get_current_user)],
+    db: Annotated[AsyncSession, Depends(get_db)],
 ) -> APIResponse[dict]:
     result = await db.execute(
         select(Document).where(Document.id == document_id, Document.tenant_id == current_user.tenant_id)
@@ -264,8 +276,8 @@ async def delete_document(
     # Remove from storage
     try:
         StorageService.delete_file(current_user.tenant_id, doc.storage_path)
-    except Exception:
-        pass
+    except OSError as exc:
+        logging.getLogger(__name__).warning("Failed to delete storage file: %s", type(exc).__name__)
 
     # Remove from database
     await db.delete(doc)

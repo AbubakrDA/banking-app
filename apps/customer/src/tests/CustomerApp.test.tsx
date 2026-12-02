@@ -71,6 +71,9 @@ describe('Customer Banking App', () => {
 
     await waitFor(() => expect(screen.getByText(/\*\*\*\*1042/)).toBeInTheDocument());
     expect(screen.getByText('No transactions found.')).toBeInTheDocument();
+    expect(screen.getByText('How is this deployed?')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('radio', { name: /Cloud/i }));
+    expect(screen.getByRole('status')).toHaveTextContent('Cloud deployment is not configured yet.');
 
     // Simulate app going to background -> privacy shield + biometric lock
     Object.defineProperty(document, 'hidden', { configurable: true, value: true });

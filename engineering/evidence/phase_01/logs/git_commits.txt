@@ -1,0 +1,17 @@
+commit cf51ea911764a784ff5dd9a7e4074dd72596871c
+Author: Verdent Agent <agent@verdent.local>
+Date:   Tue Dec 1 21:09:09 2026 +0200
+
+    feat(privacy): redact PII before every model call
+    
+    Co-Authored-By: Claude Haiku 5.5 <noreply@anthropic.com>
+    
+    Claude-Session: https://claude.ai/code/session_018SrHhkHgJ5tLisyD9Pm723
+
+ backend/app/services/ai/agent.py          |  37 +++++-
+ backend/app/services/ai/prompt_guard.py   |  12 +-
+ backend/app/services/privacy/__init__.py  |   8 ++
+ backend/app/services/privacy/redaction.py | 205 ++++++++++++++++++++++++++++++
+ backend/tests/test_pii_redaction.py       | 173 +++++++++++++++++++++++++
+ docs/conversion/agent-design-evidence.md  |  45 +++++++
+ 6 files changed, 474 insertions(+), 6 deletions(-)

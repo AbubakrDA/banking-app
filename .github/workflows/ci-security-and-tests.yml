@@ -52,6 +52,13 @@ jobs:
           POSTGRES_TEST_URL: postgresql+asyncpg://banking-ai-platform:banking_ai_ci_password@localhost:5432/banking_ai_test
         run: |
           python -m pytest -q --cov=app --cov-report=term-missing --cov-fail-under=74
+      - name: Run required AI agent evaluation suite
+        working-directory: backend
+        env:
+          ENVIRONMENT: test
+          SECRET_KEY: ci-test-secret-key-not-for-production
+        run: |
+          python -m pytest tests/evals/ -v
 
   frontend-checks:
     name: Frontend Lint, Typecheck, Test & Build

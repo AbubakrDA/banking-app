@@ -1,5 +1,14 @@
 export type Language = 'en' | 'ar';
 
+export type DeploymentMode = 'docker' | 'native' | 'cloud';
+
+export interface OrganizationSettingsData {
+  tenant_id: string;
+  company_name: string;
+  deployment_mode: DeploymentMode;
+  cloud_notice?: string | null;
+}
+
 export type UserRole =
   | 'customer'
   | 'employee'
