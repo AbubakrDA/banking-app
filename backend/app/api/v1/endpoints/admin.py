@@ -1,6 +1,7 @@
+from datetime import datetime
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -11,6 +12,14 @@ from app.core.database import get_db
 from app.models.user import User
 from app.schemas.auth import UserRead
 from app.schemas.envelope import APIResponse
+from app.services.banking.service import BankingService
+from app.services.infrastructure.admin_logs import (
+    AdminAuditLogItem,
+    AdminLogTrackingService,
+    AgentActivityItem,
+    PaginatedResult,
+    TransferTrackingItem,
+)
 
 router = APIRouter()
 
@@ -53,6 +62,102 @@ async def get_admin_config(
             llm_provider=settings.LLM_PROVIDER,
             roles=sorted(BANKING_ROLES),
         ),
+        request_id=getattr(request.state, "request_id", None),
+        tenant_id=current_user.tenant_id,
+    )
+
+
+@router.get("/logs", response_model=APIResponse[PaginatedResult[AdminAuditLogItem]])
+async def list_admin_logs(
+    request: Request,
+    _surface: Annotated[AuthenticatedUser, Depends(require_surface("staff"))],
+    current_user: Annotated[AuthenticatedUser, Depends(require_roles("risk_officer", "admin"))],
+    db: Annotated[AsyncSession, Depends(get_db)],
+    event_type: Annotated[str | None, Query()] = None,
+    actor_role: Annotated[str | None, Query()] = None,
+    date_from: Annotated[datetime | None, Query()] = None,
+    date_to: Annotated[datetime | None, Query()] = None,
+    tenant: Annotated[str | None, Query()] = None,
+    page: Annotated[int, Query(ge=1)] = 1,
+    page_size: Annotated[int, Query(ge=1, le=100)] = 20,
+) -> APIResponse[PaginatedResult[AdminAuditLogItem]]:
+    if tenant and tenant != current_user.tenant_id:
+        await BankingService.record_audit(
+            db,
+            current_user,
+            event_type="ADMIN_LOGS_VIEW",
+            target_resource=f"admin:logs:{tenant}",
+            status="DENIED",
+            details={"reason": "cross_tenant_forbidden"},
+        )
+        await db.commit()
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Cross-tenant log access is forbidden",
+        )
+
+    result = await AdminLogTrackingService.query_audit_logs(
+        db,
+        current_user,
+        event_type=event_type,
+        actor_role=actor_role,
+        date_from=date_from,
+        date_to=date_to,
+        page=page,
+        page_size=page_size,
+    )
+    return APIResponse.ok(
+        data=result,
+        request_id=getattr(request.state, "request_id", None),
+        tenant_id=current_user.tenant_id,
+    )
+
+
+@router.get("/transfers/tracking", response_model=APIResponse[PaginatedResult[TransferTrackingItem]])
+async def list_transfer_tracking(
+    request: Request,
+    _surface: Annotated[AuthenticatedUser, Depends(require_surface("staff"))],
+    current_user: Annotated[AuthenticatedUser, Depends(require_roles("risk_officer", "admin"))],
+    db: Annotated[AsyncSession, Depends(get_db)],
+    status_filter: Annotated[str | None, Query(alias="status")] = None,
+    page: Annotated[int, Query(ge=1)] = 1,
+    page_size: Annotated[int, Query(ge=1, le=100)] = 20,
+) -> APIResponse[PaginatedResult[TransferTrackingItem]]:
+    result = await AdminLogTrackingService.query_transfer_tracking(
+        db,
+        current_user,
+        status_filter=status_filter,
+        page=page,
+        page_size=page_size,
+    )
+    return APIResponse.ok(
+        data=result,
+        request_id=getattr(request.state, "request_id", None),
+        tenant_id=current_user.tenant_id,
+    )
+
+
+@router.get("/agent-activity", response_model=APIResponse[PaginatedResult[AgentActivityItem]])
+async def list_agent_activity(
+    request: Request,
+    _surface: Annotated[AuthenticatedUser, Depends(require_surface("staff"))],
+    current_user: Annotated[AuthenticatedUser, Depends(require_roles("admin"))],
+    db: Annotated[AsyncSession, Depends(get_db)],
+    status_filter: Annotated[str | None, Query(alias="status")] = None,
+    tool_name: Annotated[str | None, Query()] = None,
+    page: Annotated[int, Query(ge=1)] = 1,
+    page_size: Annotated[int, Query(ge=1, le=100)] = 20,
+) -> APIResponse[PaginatedResult[AgentActivityItem]]:
+    result = await AdminLogTrackingService.query_agent_activity(
+        db,
+        current_user,
+        status_filter=status_filter,
+        tool_name=tool_name,
+        page=page,
+        page_size=page_size,
+    )
+    return APIResponse.ok(
+        data=result,
         request_id=getattr(request.state, "request_id", None),
         tenant_id=current_user.tenant_id,
     )
