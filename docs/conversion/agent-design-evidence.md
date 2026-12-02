@@ -394,3 +394,18 @@ Updated `.github/workflows/ci-security-and-tests.yml` to run live PostgreSQL 16 
   - Waits for PostgreSQL 16 readiness and executes `python -m alembic upgrade head` against `banking_ai_test`.
   - Creates non-superuser, non-table-owner role `app_user` (`NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE`), grants table/sequence privileges on `public`, and seeds `tenant_a_rls` and `tenant_b_rls` in `tenants` to satisfy the `customers.tenant_id -> tenants.id` foreign key without weakening RLS.
 - Updated `POSTGRES_TEST_URL` on the pytest step to `postgresql+asyncpg://app_user:app_user_ci_password@localhost:5432/banking_ai_test` and added explicit `python -m pytest tests/test_rls_postgres_integration.py -v -rs` logging.
+
+---
+
+## Re-land Gates 4–6 Verification (`reland/agent-design-2026-12-02` @ `c025e57`)
+
+- **Gate 4 (`32eb193`):** Updated `docs/SECURITY.md` with CI scan statuses (`BLOCKED` because `GitHub Actions is currently disabled for your account` on `AbubakrDA`) and documented the 3 pre-existing Bandit Low-severity items (`auth.py:80`, `config.py:104`, `check_env.py:7`).
+- **Gate 5 (`c025e57`):** Enforced `mypy --strict --explicit-package-bases --follow-imports=silent app/services/privacy app/services/ai app/services/tools/domains` in `.github/workflows/ci-security-and-tests.yml` and marked pre-existing 7 errors as `NOT VERIFIED` in `docs/conversion/typing-debt.md`.
+- **Re-verified local checks at `c025e57`:**
+  - `python -m ruff check app --statistics`: exit `0` (`0` errors).
+  - `python -m mypy --strict --explicit-package-bases --follow-imports=silent app/services/privacy app/services/ai app/services/tools/domains`: `Success: no issues found in 20 source files`.
+  - `python -m pytest -q -rs --cov=app --cov-fail-under=74`: `92 passed, 1 skipped in 6.91s` (`82.61%` coverage across `3295` statements; `test_rls_postgres_integration.py` skipped on SQLite).
+  - `python -m pytest tests/evals/ -v`: `12 passed in 0.53s`.
+  - `python -m bandit -r app -ll -ii`: `No issues identified` (`9,761` LOC, `#nosec`: `0`).
+  - `npm run typecheck && npm test && npm run build`: exit `0` (`CustomerApp` 3/3, `StaffApp` 3/3, both Vite builds succeeded).
+  - `pip-audit`, `gitleaks`, `semgrep`, `docker`, `psql`, and remote CI: `BLOCKED` on this Windows host / GitHub Actions account.
