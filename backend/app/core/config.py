@@ -1,11 +1,11 @@
-
+from typing import List
 from pydantic import Field, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(
-        env_file=(".env", "../.env"),
+        env_file=".env",
         env_file_encoding="utf-8",
         case_sensitive=True,
         extra="ignore",
@@ -61,13 +61,6 @@ class Settings(BaseSettings):
     # Banking Domain & AI Stub
     HIGH_RISK_TRANSFER_MINOR: int = Field(default=100_000)
     LLM_PROVIDER: str = Field(default="stub")
-    AGENT_MAX_TOKENS_PER_REQUEST: int = Field(default=2000, ge=10)
-    AGENT_MAX_TOKENS_PER_SESSION: int = Field(default=10000, ge=10)
-    AGENT_MAX_IDENTICAL_TOOL_CALLS: int = Field(default=3, ge=1)
-    USE_COORDINATOR_AGENT: bool = Field(default=False)
-    ENABLE_EXTERNAL_LLM: bool = Field(default=False)
-    AGENT_TRACE_EXPORTER: str = Field(default="noop")
-    AGENT_TRACE_ENDPOINT: str | None = Field(default=None)
     ENABLE_CROSS_BORDER_TRANSFERS: bool = Field(default=False)
     ENABLE_SANCTIONS_SCREENING_APPROVED: bool = Field(default=False)
     ENABLE_MFA_VERIFICATION: bool = Field(default=False)
@@ -80,7 +73,7 @@ class Settings(BaseSettings):
     AGENT_NETWORK_PROVIDER: str | None = Field(default=None)
 
     # CORS
-    BACKEND_CORS_ORIGINS: list[str] = [
+    BACKEND_CORS_ORIGINS: List[str] = [
         "http://localhost:3000",
         "http://localhost:5173",
         "http://127.0.0.1:3000",

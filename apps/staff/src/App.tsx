@@ -5,10 +5,8 @@ import {
   AuditEntry,
   BankTransfer,
   CustomerMasked,
-  DeploymentMode,
   formatMinorCurrency,
   Language,
-  OrganizationSettingsData,
   PolicyDocument,
   RiskAlert,
   setAccessToken,
@@ -37,8 +35,6 @@ export const App: React.FC = () => {
   const [auditLogs, setAuditLogs] = useState<AuditEntry[]>([]);
   const [chainValid, setChainValid] = useState<string | null>(null);
   const [policies, setPolicies] = useState<PolicyDocument[]>([]);
-  const [deploymentMode, setDeploymentMode] = useState<DeploymentMode>('native');
-  const [cloudNotice, setCloudNotice] = useState<string | null>(null);
 
   useEffect(() => {
     applyDocumentDirection(lang);
@@ -154,22 +150,6 @@ export const App: React.FC = () => {
     }
   };
 
-  const handleSaveDeploymentMode = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setError(null);
-    setCloudNotice(null);
-    try {
-      const res = await apiRequest<OrganizationSettingsData>('/api/v1/tenants/settings', {
-        method: 'PATCH',
-        body: JSON.stringify({ deployment_mode: deploymentMode }),
-      });
-      setDeploymentMode(res.deployment_mode);
-      setCloudNotice(res.cloud_notice || (res.deployment_mode === 'cloud' ? t.deploymentCloudNotice : null));
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to update deployment mode');
-    }
-  };
-
   const handleLogout = () => {
     setAccessToken(null);
     setRole(null);
@@ -268,44 +248,6 @@ export const App: React.FC = () => {
 
           {(role === 'risk_officer' || role === 'admin') && (
             <>
-              <section aria-label="deployment-setup-section">
-                <h2>{t.deploymentQuestion}</h2>
-                <form onSubmit={handleSaveDeploymentMode}>
-                  {(['docker', 'native', 'cloud'] as DeploymentMode[]).map((mode) => (
-                    <label key={mode} style={{ display: 'block', marginBottom: 8 }}>
-                      <input
-                        type="radio"
-                        name="staff-deployment-mode"
-                        value={mode}
-                        checked={deploymentMode === mode}
-                        onChange={() => {
-                          setDeploymentMode(mode);
-                          setCloudNotice(mode === 'cloud' ? t.deploymentCloudNotice : null);
-                        }}
-                      />{' '}
-                      <strong>
-                        {mode === 'docker'
-                          ? t.deploymentDockerLabel
-                          : mode === 'native'
-                            ? t.deploymentNativeLabel
-                            : t.deploymentCloudLabel}
-                      </strong>
-                      <div>
-                        <small>
-                          {mode === 'docker'
-                            ? t.deploymentDockerDesc
-                            : mode === 'native'
-                              ? t.deploymentNativeDesc
-                              : t.deploymentCloudDesc}
-                        </small>
-                      </div>
-                    </label>
-                  ))}
-                  {role === 'admin' && <button type="submit">{t.saveDeployment}</button>}
-                </form>
-                {cloudNotice && <p role="status">{cloudNotice}</p>}
-              </section>
-
               <section aria-label="risk-alerts-section">
                 <h2>{t.riskAlerts}</h2>
                 {alerts.length === 0 ? (

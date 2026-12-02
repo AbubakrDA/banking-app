@@ -24,8 +24,8 @@ async def test_x_tenant_id_header_cannot_spoof_jwt_tenant_context(client: AsyncC
 
 @pytest.mark.asyncio
 @pytest.mark.skipif(
-    not os.environ.get("POSTGRES_TEST_URL", "").startswith("postgresql"),
-    reason="Skipped on SQLite / non-PostgreSQL: live PostgreSQL 16 + non-superuser role required (POSTGRES_TEST_URL unset or non-PostgreSQL)",
+    not os.environ.get("POSTGRES_TEST_URL"),
+    reason="Live PostgreSQL 16 + non-superuser role unavailable (POSTGRES_TEST_URL unset)",
 )
 async def test_postgres_rls_cross_tenant_isolation() -> None:
     """

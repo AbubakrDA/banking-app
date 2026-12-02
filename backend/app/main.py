@@ -1,22 +1,21 @@
-from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
-
+from typing import AsyncGenerator
 from fastapi import FastAPI, Request
-from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from fastapi.exceptions import RequestValidationError
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from app.api.v1.api import api_router
 from app.core.config import settings
 from app.core.logging import setup_logging
 from app.core.middleware import TenantAndLoggingMiddleware
 from app.schemas.envelope import APIResponse
+from app.api.v1.api import api_router
 from app.services.banking.service import (
     AccessDeniedError,
-    ConflictRuleError,
     ResourceNotFoundError,
     ValidationRuleError,
+    ConflictRuleError,
 )
 
 

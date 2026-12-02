@@ -1,15 +1,14 @@
-import csv
-import io
 import uuid
-from datetime import UTC, datetime, timedelta
-from typing import Any
-
-from sqlalchemy import func, select
+import io
+import csv
+from datetime import datetime, timezone, timedelta
+from typing import Optional, Dict, Any, List
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy import select, func
 
-from app.models.analytics import AIInsight, ExecutiveReport
 from app.models.conversation import Conversation
 from app.models.customer import Customer
+from app.models.analytics import AIInsight, ExecutiveReport
 from app.schemas.analytics import CopilotQueryResponse
 
 
@@ -24,7 +23,7 @@ class AdminIntelligenceService:
     """
 
     @classmethod
-    async def get_kpi_dashboard(cls, tenant_id: str, db: AsyncSession) -> dict[str, Any]:
+    async def get_kpi_dashboard(cls, tenant_id: str, db: AsyncSession) -> Dict[str, Any]:
         """Aggregate cross-platform operational metrics for a tenant."""
         # 1. Conversations & Deflection
         conv_res = await db.execute(
@@ -45,7 +44,7 @@ class AdminIntelligenceService:
         active_customers = cust_res.scalar() or 0
 
         # 3. Banking Risk & Transfer Metrics (replaced removed Feedback/Ticket/NLP models)
-        from app.models.banking import BankTransfer, PolicyDocument, RiskAlert
+        from app.models.banking import BankTransfer, RiskAlert, PolicyDocument
         xfer_res = await db.execute(select(BankTransfer).where(BankTransfer.tenant_id == tenant_id))
         xfers = xfer_res.scalars().all()
         csat_count = len(xfers)
@@ -84,11 +83,11 @@ class AdminIntelligenceService:
 
     @classmethod
     async def generate_ai_insights(
-        cls, tenant_id: str, db: AsyncSession, generated_by: str | None = None
-    ) -> list[AIInsight]:
+        cls, tenant_id: str, db: AsyncSession, generated_by: Optional[str] = None
+    ) -> List[AIInsight]:
         """Analyze operational signals and synthesize evidence-classified AI insights."""
         kpis = await cls.get_kpi_dashboard(tenant_id, db)
-        new_insights: list[AIInsight] = []
+        new_insights: List[AIInsight] = []
 
         # Insight 1: Deflection & Support Automation Efficiency (PROVEN)
         if kpis["total_conversations"] >= 0:
@@ -276,12 +275,12 @@ class AdminIntelligenceService:
         cls,
         tenant_id: str,
         period_type: str = "weekly",
-        title: str | None = None,
-        generated_by: str | None = None,
-        db: AsyncSession | None = None,
+        title: Optional[str] = None,
+        generated_by: Optional[str] = None,
+        db: Optional[AsyncSession] = None,
     ) -> ExecutiveReport:
         """Compile and persist a comprehensive Executive Report."""
-        now = datetime.now(UTC)
+        now = datetime.now(timezone.utc)
         if period_type == "daily":
             start = now - timedelta(days=1)
         elif period_type == "monthly":

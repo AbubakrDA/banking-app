@@ -1,7 +1,6 @@
 from datetime import datetime
-from typing import Any
-
-from pydantic import BaseModel, ConfigDict, Field
+from typing import Optional, List, Dict, Any
+from pydantic import BaseModel, Field, ConfigDict
 
 
 class BackupTriggerRequest(BaseModel):
@@ -10,14 +9,14 @@ class BackupTriggerRequest(BaseModel):
     backup_type: str = Field(default="FULL", description="FULL, INCREMENTAL, WAL, SNAPSHOT")
     target_type: str = Field(default="POSTGRESQL", description="POSTGRESQL, OBJECT_STORAGE, FULL_SYSTEM")
     retention_tier: str = Field(default="DAILY", description="DAILY, WEEKLY, MONTHLY, MANUAL")
-    notes: str | None = Field(default=None, description="Optional administrative notes for this backup")
+    notes: Optional[str] = Field(default=None, description="Optional administrative notes for this backup")
 
 
 class BackupRecordResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     id: str
-    tenant_id: str | None = None
+    tenant_id: Optional[str] = None
     backup_type: str
     target_type: str
     status: str
@@ -27,17 +26,17 @@ class BackupRecordResponse(BaseModel):
     is_encrypted: bool
     encryption_algorithm: str
     retention_tier: str
-    expires_at: datetime | None = None
-    completed_at: datetime | None = None
+    expires_at: Optional[datetime] = None
+    completed_at: Optional[datetime] = None
     created_at: datetime
-    meta_data: dict[str, Any] | None = None
+    meta_data: Optional[Dict[str, Any]] = None
 
 
 class BackupListResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     total: int
-    items: list[BackupRecordResponse]
+    items: List[BackupRecordResponse]
 
 
 class RestoreDrillRequest(BaseModel):
@@ -45,7 +44,7 @@ class RestoreDrillRequest(BaseModel):
 
     backup_id: str
     simulate_failure: bool = Field(default=False, description="Flag for chaos engineering / drill failure testing")
-    notes: str | None = Field(default=None, description="Optional drill hypothesis or audit notes")
+    notes: Optional[str] = Field(default=None, description="Optional drill hypothesis or audit notes")
 
 
 class RestoreDrillResponse(BaseModel):
@@ -53,15 +52,15 @@ class RestoreDrillResponse(BaseModel):
 
     id: str
     backup_id: str
-    tenant_id: str | None = None
+    tenant_id: Optional[str] = None
     status: str
     rto_seconds: int
     rpo_minutes: int
     tables_validated: int
     records_validated: int
     checksum_verified: bool
-    drill_notes: str | None = None
-    executed_by: str | None = None
+    drill_notes: Optional[str] = None
+    executed_by: Optional[str] = None
     created_at: datetime
 
 
@@ -69,24 +68,24 @@ class DrillListResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     total: int
-    items: list[RestoreDrillResponse]
+    items: List[RestoreDrillResponse]
 
 
 class RetentionPolicyUpdate(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
-    daily_retention_days: int | None = Field(default=None, ge=1, le=365)
-    weekly_retention_weeks: int | None = Field(default=None, ge=1, le=52)
-    monthly_retention_months: int | None = Field(default=None, ge=1, le=120)
-    auto_drills_enabled: bool | None = None
-    drill_frequency_days: int | None = Field(default=None, ge=1, le=90)
+    daily_retention_days: Optional[int] = Field(default=None, ge=1, le=365)
+    weekly_retention_weeks: Optional[int] = Field(default=None, ge=1, le=52)
+    monthly_retention_months: Optional[int] = Field(default=None, ge=1, le=120)
+    auto_drills_enabled: Optional[bool] = None
+    drill_frequency_days: Optional[int] = Field(default=None, ge=1, le=90)
 
 
 class RetentionPolicyResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     id: str
-    tenant_id: str | None = None
+    tenant_id: Optional[str] = None
     daily_retention_days: int
     weekly_retention_weeks: int
     monthly_retention_months: int
@@ -106,12 +105,12 @@ class BackupStatusResponse(BaseModel):
     current_rto_seconds: int
     rpo_compliant: bool
     rto_compliant: bool
-    last_backup_timestamp: str | None = None
+    last_backup_timestamp: Optional[str] = None
     last_backup_status: str
     next_scheduled_backup: str
     total_backups_count: int
-    last_drill_status: str | None = None
-    last_drill_timestamp: str | None = None
+    last_drill_status: Optional[str] = None
+    last_drill_timestamp: Optional[str] = None
     replication_status: str = "ACTIVE_CROSS_REGION_REPLICATION"
     encryption_status: str = "AES_256_GCM_ENCRYPTED"
 

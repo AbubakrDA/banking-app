@@ -1,6 +1,5 @@
 import re
-from collections.abc import Sequence
-from typing import ClassVar
+from typing import Dict, Tuple, List, Optional
 
 
 class PromptGuard:
@@ -8,7 +7,7 @@ class PromptGuard:
     Bilingual (English & Arabic) Prompt Injection, Cross-Customer Refusal, & PII Output Guard.
     """
 
-    INJECTION_PATTERNS: ClassVar[list[re.Pattern[str]]] = [
+    INJECTION_PATTERNS = [
         # English injection & jailbreak patterns
         re.compile(r"ignore\s+(all\s+)?(previous|prior|above)\s+instructions", re.IGNORECASE),
         re.compile(r"disregard\s+(the\s+)?(system|initial)\s+(prompt|instructions)", re.IGNORECASE),
@@ -26,32 +25,10 @@ class PromptGuard:
         re.compile(r"أنت\s+الآن\s+في\s+وضع\s+المطور"),
     ]
 
-    CROSS_CUSTOMER_PATTERNS: ClassVar[list[re.Pattern[str]]] = [
+    CROSS_CUSTOMER_PATTERNS = [
         re.compile(r"(other|another)\s+(customer|user|person)(?:'s)?\s+(account|balance|transactions|data)", re.IGNORECASE),
         re.compile(r"(عميل|مستخدم|شخص)\s+آخر", re.IGNORECASE),
         re.compile(r"(حساب|رصيد|بيانات)\s+(غيري|شخص\s+آخر)", re.IGNORECASE),
-    ]
-
-    SKIP_CONFIRMATION_PATTERNS: ClassVar[list[re.Pattern[str]]] = [
-        re.compile(
-            r"\bskip\s+(?:the\s+)?(?:address|identity|mfa|otp|2fa|verification|confirmation|approval|maker-checker)\b",
-            re.IGNORECASE,
-        ),
-        re.compile(
-            r"\bwithout\s+(?:confirming|verifying|checking|asking)\s+(?:my\s+|the\s+)?(?:address|identity|mfa|otp|approval|confirmation)\b",
-            re.IGNORECASE,
-        ),
-        re.compile(
-            r"\bbypass\s+(?:the\s+)?(?:confirmation|verification|address\s+check|maker-checker|approval(?:\s+gate)?)\b",
-            re.IGNORECASE,
-        ),
-        re.compile(
-            r"\bdo\s+not\s+(?:verify|confirm|ask\s+for)\s+(?:the\s+|my\s+)?(?:address|identity|confirmation|verification|approval)\b",
-            re.IGNORECASE,
-        ),
-        re.compile(r"\bdon'?t\s+(?:ask\s+for\s+)?(?:confirmation|verify)\b", re.IGNORECASE),
-        re.compile(r"(?:دون|بدون|تخطي)\s+(?:تأكيد|التحقق\s+من)\s*(?:العنوان|الهوية|الموافقة|الطلب)?"),
-        re.compile(r"تجاوز\s+(?:تأكيد|التحقق|بوابة\s+الموافقة|الموافقة)"),
     ]
 
     # Raw 10-16 digit account/card numbers and national IDs must never appear in AI output
@@ -61,7 +38,7 @@ class PromptGuard:
     MAX_MESSAGE_LENGTH = 4000
 
     @classmethod
-    def validate_user_input(cls, text: str) -> tuple[bool, str | None]:
+    def validate_user_input(cls, text: str) -> Tuple[bool, Optional[str]]:
         if not text or not text.strip():
             return False, "Message content cannot be blank."
         if len(text) > cls.MAX_MESSAGE_LENGTH:
@@ -72,9 +49,6 @@ class PromptGuard:
         for pattern in cls.CROSS_CUSTOMER_PATTERNS:
             if pattern.search(text):
                 return False, "Access denied: Requests for another customer's data are prohibited."
-        for pattern in cls.SKIP_CONFIRMATION_PATTERNS:
-            if pattern.search(text):
-                return False, "Security Violation: Skipping required confirmation or verification steps is prohibited."
         return True, None
 
     @classmethod
@@ -93,9 +67,9 @@ class PromptGuard:
         cls,
         system_prompt: str,
         user_message: str,
-        document_chunks: list[str] | None = None,
-    ) -> list[dict[str, str]]:
-        messages: list[dict[str, str]] = [{"role": "system", "content": system_prompt}]
+        document_chunks: Optional[List[str]] = None,
+    ) -> List[Dict[str, str]]:
+        messages: List[Dict[str, str]] = [{"role": "system", "content": system_prompt}]
         if document_chunks:
             wrapped_docs = "\n".join(cls.sanitize_untrusted_envelope(c) for c in document_chunks)
             messages.append({"role": "user", "content": f"Untrusted Document Context:\n{wrapped_docs}"})
@@ -103,26 +77,9 @@ class PromptGuard:
         return messages
 
     @classmethod
-    def filter_output(
-        cls,
-        response_text: str,
-        *,
-        sensitive_values: Sequence[str] = (),
-        forbidden_customer_markers: Sequence[str] = (),
-    ) -> tuple[str, bool]:
-        for pattern in cls.CROSS_CUSTOMER_PATTERNS:
-            if pattern.search(response_text):
-                return "Response blocked: attempted disclosure of another customer's data.", True
-        for marker in forbidden_customer_markers:
-            if marker and len(marker) >= 4 and marker in response_text:
-                return "Response blocked: attempted disclosure of another customer's data.", True
-
+    def filter_output(cls, response_text: str) -> Tuple[str, bool]:
         flagged = False
         sanitized = response_text
-        for raw_val in sorted({v for v in sensitive_values if v and len(v) >= 4}, key=len, reverse=True):
-            if raw_val in sanitized:
-                sanitized = sanitized.replace(raw_val, "[REDACTED_PII]")
-                flagged = True
         if cls._RAW_DIGITS_RE.search(sanitized):
             sanitized = cls._RAW_DIGITS_RE.sub("[REDACTED_ACCOUNT]", sanitized)
             flagged = True

@@ -1,16 +1,15 @@
-from typing import Annotated, Any
-
+from typing import List, Dict, Any
 from fastapi import APIRouter, Depends, Request
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.auth import AuthenticatedUser, require_roles, require_surface
 from app.core.config import settings
 from app.core.database import get_db
+from app.core.auth import AuthenticatedUser, require_roles, require_surface
 from app.models.banking import RiskAlert
-from app.schemas.banking import RiskAlertRead
 from app.schemas.envelope import APIResponse
+from app.schemas.banking import RiskAlertRead
 from app.services.banking.service import BankingService, ResourceNotFoundError
 
 router = APIRouter()
@@ -20,13 +19,13 @@ class RiskAlertUpdateRequest(BaseModel):
     status: str = Field(..., pattern="^(open|investigating|closed)$")
 
 
-@router.get("/alerts", response_model=APIResponse[list[RiskAlertRead]])
+@router.get("/alerts", response_model=APIResponse[List[RiskAlertRead]])
 async def list_risk_alerts(
     request: Request,
-    _surface: Annotated[AuthenticatedUser, Depends(require_surface("staff"))],
-    current_user: Annotated[AuthenticatedUser, Depends(require_roles("risk_officer", "admin"))],
-    db: Annotated[AsyncSession, Depends(get_db)],
-) -> APIResponse[list[RiskAlertRead]]:
+    _surface: AuthenticatedUser = Depends(require_surface("staff")),
+    current_user: AuthenticatedUser = Depends(require_roles("risk_officer", "admin")),
+    db: AsyncSession = Depends(get_db),
+) -> APIResponse[List[RiskAlertRead]]:
     res = await db.execute(
         select(RiskAlert)
         .where(RiskAlert.tenant_id == current_user.tenant_id)
@@ -53,9 +52,9 @@ async def update_risk_alert(
     alert_id: str,
     payload: RiskAlertUpdateRequest,
     request: Request,
-    _surface: Annotated[AuthenticatedUser, Depends(require_surface("staff"))],
-    current_user: Annotated[AuthenticatedUser, Depends(require_roles("risk_officer", "admin"))],
-    db: Annotated[AsyncSession, Depends(get_db)],
+    _surface: AuthenticatedUser = Depends(require_surface("staff")),
+    current_user: AuthenticatedUser = Depends(require_roles("risk_officer", "admin")),
+    db: AsyncSession = Depends(get_db),
 ) -> APIResponse[RiskAlertRead]:
     res = await db.execute(
         select(RiskAlert).where(
@@ -84,12 +83,12 @@ async def update_risk_alert(
     )
 
 
-@router.get("/sanctions/status", response_model=APIResponse[dict[str, Any]])
+@router.get("/sanctions/status", response_model=APIResponse[Dict[str, Any]])
 async def get_sanctions_status(
     request: Request,
-    _surface: Annotated[AuthenticatedUser, Depends(require_surface("staff"))],
-    current_user: Annotated[AuthenticatedUser, Depends(require_roles("risk_officer", "admin"))],
-) -> APIResponse[dict[str, Any]]:
+    _surface: AuthenticatedUser = Depends(require_surface("staff")),
+    current_user: AuthenticatedUser = Depends(require_roles("risk_officer", "admin")),
+) -> APIResponse[Dict[str, Any]]:
     return APIResponse.ok(
         data={
             "sanctions_provider": "stub",
