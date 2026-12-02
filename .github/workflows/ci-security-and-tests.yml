@@ -39,11 +39,11 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements.txt
           pip install pytest pytest-asyncio pytest-cov aiosqlite httpx greenlet ruff mypy
-      - name: Ruff lint & Mypy typecheck (app/services/)
+      - name: Ruff lint & Mypy strict typecheck (privacy, ai, tools/domains)
         working-directory: backend
         run: |
           ruff check app
-          mypy app/services/
+          mypy --strict --explicit-package-bases --follow-imports=silent app/services/privacy app/services/ai app/services/tools/domains
       - name: Run Alembic migrations & configure non-superuser app_user for RLS
         working-directory: backend
         env:

@@ -1,10 +1,14 @@
 # Typing Debt (Out-of-Scope Pre-Existing Modules)
 
-Recorded during Gate A (`mypy --strict --explicit-package-bases`) on `banking/agent-design-review-2026-12-01`.
+Recorded during Gate A / Gate 5 (`mypy --strict --explicit-package-bases`) on `banking/agent-design-review-2026-12-01` and `reland/agent-design-2026-12-02`.
 
-The three new/updated agent packages (`backend/app/services/privacy`, `backend/app/services/ai`, and `backend/app/services/tools/domains`) have **0 errors** under `mypy --strict --explicit-package-bases` (verified with `--follow-imports=silent`: `Success: no issues found in 20 source files`).
+- **Three new/updated agent packages (`backend/app/services/privacy`, `backend/app/services/ai`, `backend/app/services/tools/domains`):**
+  - Local `mypy --strict --explicit-package-bases --follow-imports=silent`: `VERIFIED` — `Success: no issues found in 20 source files` (0 errors).
+  - CI run in `.github/workflows/ci-security-and-tests.yml`: configured to run the same strict check; CI execution is currently `NOT VERIFIED` (`BLOCKED`: GitHub Actions disabled on account `AbubakrDA`).
 
-When mypy follows imports into pre-existing baseline modules outside these packages, the following 7 out-of-scope errors appear and are left untouched by Gate A:
+- **Pre-existing typing debt (outside the three new packages): `NOT VERIFIED`**
+
+When mypy follows imports into pre-existing baseline modules outside these three packages, the following 7 out-of-scope errors appear and remain `NOT VERIFIED` / untouched:
 
 | File | Line | Code | Message |
 |---|---|---|---|
