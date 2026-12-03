@@ -16,6 +16,11 @@ from app.services.infrastructure.admin_settings import (
     AdminSettingsService,
     SettingValue,
 )
+from app.services.infrastructure.admin_settings_users import (
+    AdminSettingsUserItem,
+    AdminSettingsUsersService,
+    AdminUserChangeItem,
+)
 
 router = APIRouter()
 
@@ -28,6 +33,13 @@ class ProposeSettingChangeRequest(BaseModel):
 
 
 class SettingChangeDecisionRequest(BaseModel):
+    reason: str | None = None
+
+
+class ProposeUserChangeRequest(BaseModel):
+    target_user_id: str
+    action_type: str
+    new_role: str | None = None
     reason: str | None = None
 
 
@@ -169,6 +181,157 @@ async def reject_setting_change(
         target_resource=f"admin:settings:change:{change_id}",
     )
     change = await AdminSettingsService.decide_setting_change(
+        db,
+        current_user,
+        change_id=change_id,
+        approve=False,
+        reason=payload.reason if payload else None,
+    )
+    return APIResponse.ok(
+        data=change,
+        request_id=getattr(request.state, "request_id", None),
+        tenant_id=current_user.tenant_id,
+    )
+
+
+@router.get("/users", response_model=APIResponse[PaginatedResult[AdminSettingsUserItem]])
+async def list_settings_users(
+    request: Request,
+    _surface: Annotated[AuthenticatedUser, Depends(require_surface("staff"))],
+    current_user: Annotated[AuthenticatedUser, Depends(require_roles("admin"))],
+    db: Annotated[AsyncSession, Depends(get_db)],
+    page: Annotated[int, Query(ge=1)] = 1,
+    page_size: Annotated[int, Query(ge=1, le=100)] = 20,
+) -> APIResponse[PaginatedResult[AdminSettingsUserItem]]:
+    result = await AdminSettingsUsersService.list_users(
+        db,
+        current_user,
+        page=page,
+        page_size=page_size,
+    )
+    return APIResponse.ok(
+        data=result,
+        request_id=getattr(request.state, "request_id", None),
+        tenant_id=current_user.tenant_id,
+    )
+
+
+@router.get("/users/changes", response_model=APIResponse[PaginatedResult[AdminUserChangeItem]])
+async def list_settings_user_changes(
+    request: Request,
+    _surface: Annotated[AuthenticatedUser, Depends(require_surface("staff"))],
+    current_user: Annotated[AuthenticatedUser, Depends(require_roles("admin"))],
+    db: Annotated[AsyncSession, Depends(get_db)],
+    status_filter: Annotated[str | None, Query(alias="status")] = None,
+    page: Annotated[int, Query(ge=1)] = 1,
+    page_size: Annotated[int, Query(ge=1, le=100)] = 20,
+) -> APIResponse[PaginatedResult[AdminUserChangeItem]]:
+    result = await AdminSettingsUsersService.list_user_changes(
+        db,
+        current_user,
+        status_filter=status_filter,
+        page=page,
+        page_size=page_size,
+    )
+    return APIResponse.ok(
+        data=result,
+        request_id=getattr(request.state, "request_id", None),
+        tenant_id=current_user.tenant_id,
+    )
+
+
+@router.post("/users/changes", response_model=APIResponse[AdminUserChangeItem])
+async def propose_settings_user_change(
+    payload: ProposeUserChangeRequest,
+    request: Request,
+    response: Response,
+    _surface: Annotated[AuthenticatedUser, Depends(require_surface("staff"))],
+    current_user: Annotated[AuthenticatedUser, Depends(require_roles("admin"))],
+    db: Annotated[AsyncSession, Depends(get_db)],
+    x_logs_stepup_token: Annotated[str | None, Header(alias="X-Logs-Stepup-Token")] = None,
+    x_mfa_code: Annotated[str | None, Header(alias="X-MFA-Code")] = None,
+) -> APIResponse[AdminUserChangeItem]:
+    await enforce_logs_stepup(
+        current_user,
+        db,
+        response,
+        x_logs_stepup_token,
+        x_mfa_code,
+        action="admin_user_change_propose",
+        target_resource=f"admin:settings:user:{payload.target_user_id}",
+    )
+    change = await AdminSettingsUsersService.request_user_change(
+        db,
+        current_user,
+        target_user_id=payload.target_user_id,
+        action_type=payload.action_type,
+        new_role=payload.new_role,
+        reason=payload.reason,
+    )
+    return APIResponse.ok(
+        data=change,
+        request_id=getattr(request.state, "request_id", None),
+        tenant_id=current_user.tenant_id,
+    )
+
+
+@router.post("/users/changes/{change_id}/approve", response_model=APIResponse[AdminUserChangeItem])
+async def approve_settings_user_change(
+    change_id: str,
+    request: Request,
+    response: Response,
+    _surface: Annotated[AuthenticatedUser, Depends(require_surface("staff"))],
+    current_user: Annotated[AuthenticatedUser, Depends(require_roles("admin"))],
+    db: Annotated[AsyncSession, Depends(get_db)],
+    payload: SettingChangeDecisionRequest | None = None,
+    x_logs_stepup_token: Annotated[str | None, Header(alias="X-Logs-Stepup-Token")] = None,
+    x_mfa_code: Annotated[str | None, Header(alias="X-MFA-Code")] = None,
+) -> APIResponse[AdminUserChangeItem]:
+    await enforce_logs_stepup(
+        current_user,
+        db,
+        response,
+        x_logs_stepup_token,
+        x_mfa_code,
+        action="admin_user_change_approve",
+        target_resource=f"admin:settings:users:change:{change_id}",
+    )
+    change = await AdminSettingsUsersService.decide_user_change(
+        db,
+        current_user,
+        change_id=change_id,
+        approve=True,
+        reason=payload.reason if payload else None,
+    )
+    return APIResponse.ok(
+        data=change,
+        request_id=getattr(request.state, "request_id", None),
+        tenant_id=current_user.tenant_id,
+    )
+
+
+@router.post("/users/changes/{change_id}/reject", response_model=APIResponse[AdminUserChangeItem])
+async def reject_settings_user_change(
+    change_id: str,
+    request: Request,
+    response: Response,
+    _surface: Annotated[AuthenticatedUser, Depends(require_surface("staff"))],
+    current_user: Annotated[AuthenticatedUser, Depends(require_roles("admin"))],
+    db: Annotated[AsyncSession, Depends(get_db)],
+    payload: SettingChangeDecisionRequest | None = None,
+    x_logs_stepup_token: Annotated[str | None, Header(alias="X-Logs-Stepup-Token")] = None,
+    x_mfa_code: Annotated[str | None, Header(alias="X-MFA-Code")] = None,
+) -> APIResponse[AdminUserChangeItem]:
+    await enforce_logs_stepup(
+        current_user,
+        db,
+        response,
+        x_logs_stepup_token,
+        x_mfa_code,
+        action="admin_user_change_reject",
+        target_resource=f"admin:settings:users:change:{change_id}",
+    )
+    change = await AdminSettingsUsersService.decide_user_change(
         db,
         current_user,
         change_id=change_id,

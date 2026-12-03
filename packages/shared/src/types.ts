@@ -248,3 +248,32 @@ export interface AdminSettingsOverview {
   deployment_mode: string;
   cloud_notice?: string | null;
 }
+
+export interface AdminSettingsUserItem {
+  id: string;
+  email_masked: string;
+  role: UserRole | string;
+  status: 'active' | 'disabled';
+  is_active: boolean;
+  last_login_at?: string | null;
+  created_at: string;
+}
+
+export interface AdminUserChangeItem {
+  id: string;
+  target_user_id: string;
+  target_email_masked: string;
+  action_type: 'role_change' | 'disable' | 'enable' | string;
+  old_role: string;
+  new_role: string;
+  old_is_active: boolean;
+  new_is_active: boolean;
+  status: 'pending_approval' | 'approved' | 'rejected' | string;
+  reason?: string | null;
+  requested_by_user_id: string;
+  requested_by_role: string;
+  approved_by_user_id?: string | null;
+  decision_reason?: string | null;
+  decided_at?: string | null;
+  created_at: string;
+}

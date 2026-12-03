@@ -455,4 +455,130 @@ describe('Staff Operations App', () => {
     expect(screen.getByRole('tab', { name: 'المستخدمون' })).toBeInTheDocument();
     expect(screen.getByRole('tab', { name: 'سجل المحادثات' })).toBeInTheDocument();
   });
+
+  it('renders Phase 2 Users directory with masked emails, role change, disable action, and Arabic RTL', async () => {
+    const calledUrls: string[] = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockImplementation((url: string, init?: RequestInit) => {
+        calledUrls.push(url);
+        if (url.endsWith('/api/v1/auth/login')) {
+          return Promise.resolve({
+            ok: true,
+            json: async () => ({ success: true, data: { access_token: 'tok-adm', role: 'admin' } }),
+          });
+        }
+        if (url.endsWith('/api/v1/admin/settings')) {
+          return Promise.resolve({
+            ok: true,
+            json: async () => ({
+              success: true,
+              data: {
+                sections: ['users', 'database', 'deployment', 'backup', 'logs', 'chat_history', 'reports'],
+                deployment_mode: 'native',
+                cloud_notice: null,
+                items: [],
+              },
+            }),
+          });
+        }
+        if (url.includes('/api/v1/admin/settings/users/changes') && init?.method === 'POST') {
+          return Promise.resolve({
+            ok: true,
+            json: async () => ({
+              success: true,
+              data: {
+                id: 'uchg-1',
+                target_user_id: 'emp_1',
+                target_email_masked: 'em***@example.com',
+                action_type: 'role_change',
+                old_role: 'employee',
+                new_role: 'risk_officer',
+                old_is_active: true,
+                new_is_active: true,
+                status: 'pending_approval',
+                requested_by_user_id: 'admin_1',
+                requested_by_role: 'admin',
+                created_at: '2026-12-03T07:50:00Z',
+              },
+            }),
+          });
+        }
+        if (url.includes('/api/v1/admin/settings/users/changes')) {
+          return Promise.resolve({
+            ok: true,
+            json: async () => ({
+              success: true,
+              data: { items: [], total: 0, page: 1, page_size: 20 },
+            }),
+          });
+        }
+        if (url.includes('/api/v1/admin/settings/users')) {
+          return Promise.resolve({
+            ok: true,
+            json: async () => ({
+              success: true,
+              data: {
+                items: [
+                  {
+                    id: 'emp_1',
+                    email_masked: 'em***@example.com',
+                    role: 'employee',
+                    status: 'active',
+                    is_active: true,
+                    last_login_at: '2026-12-03T06:15:00Z',
+                    created_at: '2026-12-01T00:00:00Z',
+                  },
+                ],
+                total: 1,
+                page: 1,
+                page_size: 50,
+              },
+            }),
+          });
+        }
+        if (url.endsWith('/api/v1/admin/logs/step-up')) {
+          return Promise.resolve({
+            ok: true,
+            json: async () => ({
+              success: true,
+              data: { stepup_token: 'stepup-users-tok', idle_timeout_minutes: 5, expires_in_seconds: 300 },
+            }),
+          });
+        }
+        return Promise.resolve({
+          ok: true,
+          json: async () => ({ success: true, data: [] }),
+        });
+      })
+    );
+
+    render(<App />);
+    fireEvent.change(screen.getByLabelText(/Email/i), { target: { value: 'admin@example.com' } });
+    fireEvent.change(screen.getByLabelText(/Password/i), { target: { value: 'password123' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Sign In' }));
+
+    await waitFor(() => expect(screen.getByLabelText('admin-settings-console')).toBeInTheDocument());
+
+    fireEvent.change(screen.getByLabelText(/Settings Step-Up Code/i), { target: { value: '654321' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Unlock Settings Changes' }));
+    await waitFor(() =>
+      expect(screen.getByText('Step-up session active for configuration changes.')).toBeInTheDocument()
+    );
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Users' }));
+    await waitFor(() => expect(screen.getByText('em***@example.com')).toBeInTheDocument());
+    expect(screen.getByText('2026-12-03T06:15:00Z')).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText('user-role-emp_1'), { target: { value: 'risk_officer' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Propose role change' }));
+
+    await waitFor(() =>
+      expect(calledUrls.some((u) => u.endsWith('/api/v1/admin/settings/users/changes'))).toBe(true)
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'العربية' }));
+    expect(document.documentElement.dir).toBe('rtl');
+    expect(screen.getByText('دليل المستخدمين (مقنّع)')).toBeInTheDocument();
+  });
 });

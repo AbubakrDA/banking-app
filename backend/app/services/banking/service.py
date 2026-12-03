@@ -41,7 +41,7 @@ def mask_email(email: str | None) -> str | None:
     if not email or "@" not in email:
         return None
     local, domain = email.split("@", 1)
-    prefix = local[:2] if len(local) >= 2 else local[:1]
+    prefix = local[:2] if len(local) >= 4 else local[:1]
     return f"{prefix}***@{domain}"
 
 

@@ -94,6 +94,91 @@ BUILD_EXIT=0
 - Arabic RTL (Admin): `docs/conversion/screens/settings-phase1-admin-ar.png`
 - Risk Officer UI check: Confirmed via browser subagent on `http://localhost:3001` that `Admin Settings Console` (`admin-settings-console`) is absent for `risk_officer`.
 
+---
+
+## Phase 2 Summary (Users)
+- **Database & Auth**:
+  - Added `User.last_login_at` in `backend/app/models/user.py` and `AdminUserChangeRequest` in `backend/app/models/admin_settings.py`, backed by Alembic migration `022_user_last_login_and_admin_user_changes.py` (with PostgreSQL RLS).
+  - Updated `POST /api/v1/auth/login` (`backend/app/api/v1/endpoints/auth.py`) to block disabled accounts (`is_active=False` -> `403 "User account is disabled"`) and update `user.last_login_at` on successful login.
+  - Updated `mask_email` (`backend/app/services/banking/service.py`) so short local parts (`len(local) < 4`) reveal only 1 char before `***@domain`.
+- **Service & API**:
+  - `backend/app/services/infrastructure/admin_settings_users.py` (`AdminSettingsUsersService`) and routes in `backend/app/api/v1/endpoints/admin_settings.py`:
+    - `GET /api/v1/admin/settings/users` (masked email, role, status, `last_login_at`, audited `ADMIN_SETTINGS_USERS_VIEW`).
+    - `GET /api/v1/admin/settings/users/changes`, `POST /api/v1/admin/settings/users/changes`, `POST .../approve`, `POST .../reject` (all `admin`-only, step-up protected on mutations, dual-control maker-checker blocking self-approval/self-rejection with `403 SELF_APPROVAL_FORBIDDEN`, and fully audited).
+- **Staff UI**:
+  - `apps/staff/src/components/AdminSettingsUsersSection.tsx`, `packages/shared/src/adminSettingsClient.ts`, `types.ts`, `translations.ts`, and Vitest test in `apps/staff/src/tests/StaffApp.test.tsx`.
+
+## Tool Verification Outputs (Phase 2)
+
+### 1. Backend Ruff
+Command:
+```powershell
+cd backend && python -m ruff check app tests/test_admin_settings_phase1.py tests/test_admin_settings_phase2_users.py --statistics
+```
+Output:
+```text
+RUFF_EXIT=0
+```
+
+### 2. Backend Mypy Strict
+Command:
+```powershell
+cd backend && python -m mypy --strict --explicit-package-bases --follow-imports=silent app/models/user.py app/models/admin_settings.py app/services/infrastructure/admin_settings_users.py app/api/v1/endpoints/admin_settings.py app/api/v1/endpoints/auth.py
+```
+Output:
+```text
+Success: no issues found in 5 source files
+MYPY_EXIT=0
+```
+
+### 3. Backend Pytest
+Targeted Phase 2 + Auth suite (`tests/test_admin_settings_phase2_users.py`, `tests/test_auth_security.py`):
+```text
+tests/test_admin_settings_phase2_users.py::test_settings_users_rbac_and_stepup PASSED [ 11%]
+tests/test_admin_settings_phase2_users.py::test_users_masked_list_role_change_disable_login_block_and_audit PASSED [ 22%]
+tests/test_auth_security.py::test_login_success PASSED                   [ 33%]
+tests/test_auth_security.py::test_unauthenticated_request_rejected PASSED [ 44%]
+tests/test_auth_security.py::test_tampered_token_rejected PASSED         [ 55%]
+tests/test_auth_security.py::test_expired_token_rejected PASSED          [ 66%]
+tests/test_auth_security.py::test_rbac_admin_vs_agent_permissions PASSED [ 77%]
+tests/test_auth_security.py::test_strict_multi_tenant_isolation PASSED   [ 88%]
+tests/test_auth_security.py::test_jwt_validation_edge_cases PASSED       [100%]
+
+============================== 9 passed in 1.90s ==============================
+```
+
+Full suite run:
+```text
+SKIPPED [1] tests\test_rls_postgres_integration.py:25: Skipped on SQLite / non-PostgreSQL: live PostgreSQL 16 + non-superuser role required (POSTGRES_TEST_URL unset or non-PostgreSQL)
+104 passed, 1 skipped in 5.77s
+```
+
+### 4. Alembic Migration (SQLite)
+```text
+INFO  [alembic.runtime.migration] Running upgrade 021_admin_settings_and_maker_checker -> 022_user_last_login_and_admin_user_changes, Add users.last_login_at and admin_user_change_requests table with PostgreSQL RLS.
+ALEMBIC_EXIT=0
+```
+
+### 5. Frontend Typecheck, Tests & Build
+Command:
+```powershell
+npm run typecheck && npm test && npm run build
+```
+Output:
+```text
+TYPECHECK_EXIT=0
+Customer App Vitest: Test Files 1 passed (1), Tests 3 passed (3)
+Staff App Vitest:    Test Files 1 passed (1), Tests 7 passed (7)
+TEST_EXIT=0
+Customer App build:  dist/assets/index-9pO1ZCOP.js  163.14 kB (built in 1.03s)
+Staff App build:     dist/assets/index-Bj03VdR-.js  198.34 kB (built in 1.11s)
+BUILD_EXIT=0
+```
+
+## Screenshots (Phase 2)
+- English (Users Section): `docs/conversion/screens/settings-phase2-users-en.png`
+- Arabic RTL (Users Section): `docs/conversion/screens/settings-phase2-users-ar.png`
+
 ## Open Decisions for Owner
 1. **Backup targets**: Confirm configured named storage locations / mount paths and S3 bucket policy before Phase 4/5 execution.
 2. **Retention**: Confirm default retention period (currently 90 days per `docs/decisions.md`, configurable in admin settings) across backups, logs, and chat metadata.

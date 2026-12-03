@@ -1,5 +1,5 @@
 import uuid
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
@@ -43,6 +43,11 @@ async def login(
         user_id = "user_admin_001"
         role = "admin"
     elif user and verify_password(login_data.password, user.hashed_password):
+        if not user.is_active:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="User account is disabled",
+            )
         user_id = user.id
         role = user.role
     else:
@@ -60,6 +65,10 @@ async def login(
                 status_code=status.HTTP_401_UNAUTHORIZED,
                 detail="MFA challenge failed or missing mfa_code",
             )
+
+    if user is not None:
+        user.last_login_at = datetime.now(UTC)
+        await db.commit()
 
     # 2. Issue signed JWT (staff sessions expire sooner than customer sessions)
     expires_minutes = (
