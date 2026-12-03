@@ -30,6 +30,7 @@ async def test_admin_logs_tracking_rbac_403_for_unauthorized_roles(client: Async
         "/api/v1/admin/logs",
         "/api/v1/admin/transfers/tracking",
         "/api/v1/admin/agent-activity",
+        "/api/v1/admin/limit-changes",
     )
 
     for role in ("customer", "employee", "agent", "hr", "marketing"):
@@ -38,11 +39,12 @@ async def test_admin_logs_tracking_rbac_403_for_unauthorized_roles(client: Async
             res = await client.get(ep, headers=headers)
             assert res.status_code == 403, f"Expected 403 for role={role} on {ep}, got {res.status_code}"
 
-    # Risk officer sees audit logs and transfer tracking, but NOT agent activity
+    # Risk officer sees audit logs and transfer tracking, but NOT agent activity or limit changes
     risk_headers = _auth("risk_01", "risk_officer", tenant)
     assert (await client.get("/api/v1/admin/logs", headers=risk_headers)).status_code == 200
     assert (await client.get("/api/v1/admin/transfers/tracking", headers=risk_headers)).status_code == 200
     assert (await client.get("/api/v1/admin/agent-activity", headers=risk_headers)).status_code == 403
+    assert (await client.get("/api/v1/admin/limit-changes", headers=risk_headers)).status_code == 403
 
     # Admin sees all three
     admin_headers = _auth("admin_01", "admin", tenant)
@@ -183,6 +185,7 @@ async def test_admin_logs_tracking_no_unmasked_pii_in_any_response(client: Async
         "/api/v1/admin/logs",
         "/api/v1/admin/transfers/tracking",
         "/api/v1/admin/agent-activity",
+        "/api/v1/admin/limit-changes",
     ):
         res = await client.get(ep, headers=admin_headers)
         assert res.status_code == 200
@@ -244,9 +247,12 @@ async def test_admin_logs_tracking_each_access_writes_audit_and_pagination_is_st
     assert len(p2_ids) == 1
     assert set(p1_ids).isdisjoint(set(p2_ids))
 
-    # Access tracking and agent-activity too
+    # Access tracking, agent-activity, and limit-changes too
     assert (await client.get("/api/v1/admin/transfers/tracking?page=1&page_size=2", headers=admin_headers)).status_code == 200
     assert (await client.get("/api/v1/admin/agent-activity?page=1&page_size=2", headers=admin_headers)).status_code == 200
+    limit_res = await client.get("/api/v1/admin/limit-changes?page=1&page_size=2", headers=admin_headers)
+    assert limit_res.status_code == 200
+    assert len(limit_res.json()["data"]["items"]) == 2
 
     # Verify each access wrote an audit entry with admin identity and filter details
     async for db in app.dependency_overrides[get_db]():
@@ -262,6 +268,7 @@ async def test_admin_logs_tracking_each_access_writes_audit_and_pagination_is_st
         assert "ADMIN_LOGS_VIEW" in event_types
         assert "ADMIN_TRANSFER_TRACKING_VIEW" in event_types
         assert "ADMIN_AGENT_ACTIVITY_VIEW" in event_types
+        assert "ADMIN_LIMIT_CHANGES_VIEW" in event_types
         logs_view = [a for a in audits if a.event_type == "ADMIN_LOGS_VIEW"][0]
         assert logs_view.details is not None
         assert logs_view.details["filters"]["actor_role"] == "customer"

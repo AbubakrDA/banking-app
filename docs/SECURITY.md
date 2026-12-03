@@ -29,6 +29,10 @@
 - `backend/app/core/config.py:104` (`B105`): production validator comparison against default placeholder `SECRET_KEY`.
 - `backend/scripts/check_env.py:7` (`B105`): `DEFAULT_DEV_SECRET` comparison constant used to reject default secrets in production checks.
 
+## Open Security Tickets
+
+- **`SEC-AUDIT-01` (`Open` — `backend/app/api/v1/endpoints/audit.py` `GET /api/v1/audit`):** `GET /api/v1/audit` (`list_audit_logs`) returns raw, unredacted `details` and `target_resource` fields to `risk_officer` and `admin`. Until remediated, staff dashboards must use `GET /api/v1/admin/logs` (which redacts PII via `RedactionService` and omits `actor_email`) and must not call `GET /api/v1/audit`.
+
 ## Triage Decisions
 
 - **Non-Security Feature Hashing in RAG (`backend/app/services/rag/embedder.py` lines 27 & 36):** `VectorEmbedder.embed_text` uses `hashlib.md5(..., usedforsecurity=False)` solely as a deterministic projection bucket index and sign for 384-dimensional lexical-semantic embeddings (not for cryptographic integrity, passwords, tokens, or security decisions). Marking `usedforsecurity=False` avoids invalidating already-persisted chunk embeddings while eliminating the Bandit `B324` finding without `# nosec`.

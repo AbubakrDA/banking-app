@@ -89,6 +89,28 @@ class AgentActivityItem(BaseModel):
     created_at: datetime
 
 
+class LimitChangeItem(BaseModel):
+    id: str
+    actor_id: str
+    actor_role: str
+    event_type: str
+    target_resource: str
+    status: str
+    details: dict[str, Any] | None = None
+    created_at: datetime
+
+
+_LIMIT_CHANGE_EVENT_TYPES = (
+    "LIMIT_REQUEST",
+    "LIMIT_APPROVE",
+    "LIMIT_REJECT",
+    "LIMIT_APPROVED",
+    "LIMIT_REJECTED",
+    "LIMIT_CREATED",
+    "LIMIT_CHANGE",
+)
+
+
 def _redact_text(
     value: str,
     *,
@@ -445,6 +467,84 @@ class AdminLogTrackingService:
             status="SUCCESS",
             details={
                 "filters": {"status": status_filter, "tool_name": tool_name},
+                "page": page,
+                "page_size": page_size,
+            },
+        )
+        await db.commit()
+        return PaginatedResult(items=items, total=total, page=page, page_size=page_size)
+
+    @classmethod
+    async def query_limit_changes(
+        cls,
+        db: AsyncSession,
+        user: AuthenticatedUser,
+        *,
+        event_type: str | None = None,
+        page: int = 1,
+        page_size: int = 20,
+    ) -> PaginatedResult[LimitChangeItem]:
+        filters = [
+            AuditLog.tenant_id == user.tenant_id,
+            AuditLog.event_type.in_(_LIMIT_CHANGE_EVENT_TYPES),
+        ]
+        if event_type:
+            filters.append(AuditLog.event_type == event_type)
+
+        total = int((await db.execute(select(func.count(AuditLog.id)).where(*filters))).scalar() or 0)
+        offset = (page - 1) * page_size
+        rows = (
+            await db.execute(
+                select(AuditLog)
+                .where(*filters)
+                .order_by(AuditLog.chain_seq.desc(), AuditLog.created_at.desc(), AuditLog.id.desc())
+                .offset(offset)
+                .limit(page_size)
+            )
+        ).scalars().all()
+
+        known_names = await _load_known_customer_names(db, user.tenant_id)
+        redactor = RedactionService()
+        session_id = f"admin-limit-changes-{uuid.uuid4().hex}"
+
+        items = [
+            LimitChangeItem(
+                id=row.id,
+                actor_id=row.actor_id,
+                actor_role=row.actor_role,
+                event_type=row.event_type,
+                target_resource=_redact_text(
+                    row.target_resource,
+                    redactor=redactor,
+                    tenant_id=user.tenant_id,
+                    session_id=session_id,
+                    user_id=user.id,
+                    known_names=known_names,
+                ),
+                status=row.status,
+                details=_redact_obj(
+                    row.details,
+                    redactor=redactor,
+                    tenant_id=user.tenant_id,
+                    session_id=session_id,
+                    user_id=user.id,
+                    known_names=known_names,
+                )
+                if row.details is not None
+                else None,
+                created_at=row.created_at,
+            )
+            for row in rows
+        ]
+
+        await BankingService.record_audit(
+            db,
+            user,
+            event_type="ADMIN_LIMIT_CHANGES_VIEW",
+            target_resource="admin:limit-changes",
+            status="SUCCESS",
+            details={
+                "filters": {"event_type": event_type},
                 "page": page,
                 "page_size": page_size,
             },

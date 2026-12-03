@@ -17,6 +17,7 @@ from app.services.infrastructure.admin_logs import (
     AdminAuditLogItem,
     AdminLogTrackingService,
     AgentActivityItem,
+    LimitChangeItem,
     PaginatedResult,
     TransferTrackingItem,
 )
@@ -153,6 +154,30 @@ async def list_agent_activity(
         current_user,
         status_filter=status_filter,
         tool_name=tool_name,
+        page=page,
+        page_size=page_size,
+    )
+    return APIResponse.ok(
+        data=result,
+        request_id=getattr(request.state, "request_id", None),
+        tenant_id=current_user.tenant_id,
+    )
+
+
+@router.get("/limit-changes", response_model=APIResponse[PaginatedResult[LimitChangeItem]])
+async def list_limit_changes(
+    request: Request,
+    _surface: Annotated[AuthenticatedUser, Depends(require_surface("staff"))],
+    current_user: Annotated[AuthenticatedUser, Depends(require_roles("admin"))],
+    db: Annotated[AsyncSession, Depends(get_db)],
+    event_type: Annotated[str | None, Query()] = None,
+    page: Annotated[int, Query(ge=1)] = 1,
+    page_size: Annotated[int, Query(ge=1, le=100)] = 20,
+) -> APIResponse[PaginatedResult[LimitChangeItem]]:
+    result = await AdminLogTrackingService.query_limit_changes(
+        db,
+        current_user,
+        event_type=event_type,
         page=page,
         page_size=page_size,
     )
