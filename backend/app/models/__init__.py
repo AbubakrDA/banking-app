@@ -1,5 +1,6 @@
 from app.core.database import Base
 from app.models.admin_settings import (
+    AdminDataCopyRecord,
     AdminGeneratedReport,
     AdminSetting,
     AdminSettingChange,
@@ -29,6 +30,7 @@ from app.models.user import User
 
 __all__ = [
     "AIInsight",
+    "AdminDataCopyRecord",
     "AdminGeneratedReport",
     "AdminSetting",
     "AdminSettingChange",

@@ -3,7 +3,7 @@
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import JSON, Boolean, DateTime, Integer, String, UniqueConstraint
+from sqlalchemy import JSON, BigInteger, Boolean, DateTime, Integer, String, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.models.base import TenantScopedModel
@@ -114,3 +114,28 @@ class AdminGeneratedReport(TenantScopedModel):
     filters_json: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict, nullable=False)
     row_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     generated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+
+class AdminDataCopyRecord(TenantScopedModel):
+    __tablename__ = "admin_data_copy_records"
+
+    resource_type: Mapped[str] = mapped_column(
+        String(32),
+        nullable=False,
+        index=True,
+        comment="database | logs",
+    )
+    action: Mapped[str] = mapped_column(
+        String(16),
+        default="copy",
+        nullable=False,
+        comment="copy | move",
+    )
+    target_name: Mapped[str] = mapped_column(String(128), nullable=False, index=True)
+    storage_label: Mapped[str] = mapped_column(String(512), nullable=False)
+    status: Mapped[str] = mapped_column(String(32), nullable=False, comment="COMPLETED | DENIED | FAILED")
+    is_encrypted: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    size_bytes: Mapped[int] = mapped_column(BigInteger, default=0, nullable=False)
+    sha256_checksum: Mapped[str] = mapped_column(String(64), nullable=False)
+    row_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    requested_by_user_id: Mapped[str] = mapped_column(String(64), nullable=False, index=True)

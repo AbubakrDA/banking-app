@@ -1,6 +1,7 @@
 import { apiRequest, getAccessToken } from './apiClient';
 import {
   AdminBackupItem,
+  AdminDataCopyItem,
   AdminReportPreviewResponse,
   AdminReportRecordItem,
   AdminReportType,
@@ -11,6 +12,7 @@ import {
   AdminSettingValue,
   AdminUserChangeItem,
   BackupTargetInfo,
+  CopyTargetInfo,
   PaginatedResult,
 } from './types';
 
@@ -231,5 +233,38 @@ export async function runEncryptedBackup(
     method: 'POST',
     headers: { 'X-Logs-Stepup-Token': stepupToken },
     body: JSON.stringify({ target_name: targetName, encrypt: true, notes: notes || undefined }),
+  });
+}
+
+export async function fetchCopyTargets(
+  resourceType: 'database' | 'logs'
+): Promise<CopyTargetInfo[]> {
+  const res = await apiRequest<CopyTargetInfo[]>(
+    `/api/v1/admin/settings/copy/targets?resource_type=${encodeURIComponent(resourceType)}`
+  );
+  return Array.isArray(res) ? res : [];
+}
+
+export async function fetchCopyHistory(
+  resourceType: 'database' | 'logs',
+  page = 1,
+  pageSize = 20
+): Promise<PaginatedResult<AdminDataCopyItem>> {
+  const res = await apiRequest<PaginatedResult<AdminDataCopyItem> | AdminDataCopyItem[]>(
+    `/api/v1/admin/settings/copy/history?resource_type=${encodeURIComponent(resourceType)}&page=${page}&page_size=${pageSize}`
+  );
+  return normalizeUserPage(res, page, pageSize);
+}
+
+export async function executeDataCopyOrMove(
+  resourceType: 'database' | 'logs',
+  action: 'copy' | 'move',
+  targetName: string,
+  stepupToken: string
+): Promise<AdminDataCopyItem> {
+  return apiRequest<AdminDataCopyItem>('/api/v1/admin/settings/copy/execute', {
+    method: 'POST',
+    headers: { 'X-Logs-Stepup-Token': stepupToken },
+    body: JSON.stringify({ resource_type: resourceType, action, target_name: targetName }),
   });
 }

@@ -329,6 +329,88 @@ BUILD_EXIT=0
 - English (Backup & Restore Section): `docs/conversion/screens/settings-phase4-backup-en.png`
 - Arabic RTL (Backup & Restore Section): `docs/conversion/screens/settings-phase4-backup-ar.png`
 
+---
+
+## Phase 5 Summary (Copy Database, Copy Logs)
+- **Configuration, Runbook & Model**:
+  - Added named target allow-lists `DATABASE_COPY_TARGETS` and `LOG_COPY_TARGETS` in `backend/app/core/config.py`.
+  - Documented the backup-then-restore move procedure in `docs/RUNBOOK.md`.
+  - Added `AdminDataCopyRecord` (`admin_data_copy_records`) in `backend/app/models/admin_settings.py` and Alembic migration `024_admin_data_copy_records.py` (with PostgreSQL RLS).
+- **Service & API**:
+  - Added `AdminSettingsCopyService` in `backend/app/services/infrastructure/admin_settings_copy.py`:
+    - Strictly enforces named allow-listed targets (`DATABASE_COPY_TARGETS`, `LOG_COPY_TARGETS`) and rejects free-typed paths or path traversal (`400`, audited `ADMIN_SETTINGS_COPY_TARGET_DENIED`).
+    - Refuses live database/log moves (`409 CONFLICT` referencing `docs/RUNBOOK.md`, audited `ADMIN_SETTINGS_LIVE_DB_MOVE_REFUSED` / `ADMIN_SETTINGS_LOG_MOVE_REFUSED`).
+    - Encrypts DB snapshot copies and PII-redacted log copies at rest with `Fernet(get_log_encryption_key())` and records `ADMIN_SETTINGS_DATABASE_COPIED` / `ADMIN_SETTINGS_LOGS_COPIED`.
+  - Endpoints in `backend/app/api/v1/endpoints/admin_settings.py`: `GET /api/v1/admin/settings/copy/targets`, `GET /api/v1/admin/settings/copy/history`, and `POST /api/v1/admin/settings/copy/execute` (`admin`-only, step-up MFA required on execute).
+- **Staff UI**:
+  - `apps/staff/src/components/AdminSettingsCopySection.tsx` mounted in `Database` and `Logs` tabs of `AdminSettingsConsole.tsx`, with EN/AR RTL labels (`adminSettingsClient.ts`, `types.ts`, `translations.ts`) and Vitest test in `StaffApp.test.tsx`.
+
+## Tool Verification Outputs (Phase 5)
+
+### 1. Backend Ruff
+Command:
+```powershell
+cd backend && python -m ruff check app tests/test_admin_settings_phase5_copy.py --statistics
+```
+Output:
+```text
+RUFF_EXIT=0
+```
+
+### 2. Backend Mypy Strict
+Command:
+```powershell
+cd backend && python -m mypy --strict --explicit-package-bases --follow-imports=silent app/models/admin_settings.py app/services/infrastructure/admin_settings_copy.py app/api/v1/endpoints/admin_settings.py
+```
+Output:
+```text
+Success: no issues found in 3 source files
+MYPY_EXIT=0
+```
+
+### 3. Backend Pytest
+Targeted Phase 5 (`tests/test_admin_settings_phase5_copy.py`):
+```text
+tests/test_admin_settings_phase5_copy.py::test_copy_rbac_stepup_allowlist_and_live_db_move_refused PASSED [ 50%]
+tests/test_admin_settings_phase5_copy.py::test_database_and_logs_copy_encrypted_at_rest_and_audited PASSED [100%]
+
+============================== 2 passed, 1 warning in 1.03s ===================
+```
+
+Full suite run:
+```text
+SKIPPED [1] tests\test_rls_postgres_integration.py:25: Skipped on SQLite / non-PostgreSQL: live PostgreSQL 16 + non-superuser role required (POSTGRES_TEST_URL unset or non-PostgreSQL)
+110 passed, 1 skipped, 1 warning in 8.07s
+```
+
+### 4. Alembic Migration (SQLite)
+```text
+INFO  [alembic.runtime.migration] Running upgrade 023_admin_generated_reports -> 024_admin_data_copy_records, Add admin_data_copy_records table with PostgreSQL RLS.
+ALEMBIC_EXIT=0
+```
+
+### 5. Frontend Typecheck, Tests & Build
+Command:
+```powershell
+npm run typecheck && npm test && npm run build
+```
+Output:
+```text
+TYPECHECK_EXIT=0
+Customer App Vitest: Test Files 1 passed (1), Tests 3 passed (3)
+Staff App Vitest:    Test Files 1 passed (1), Tests 10 passed (10)
+TEST_EXIT=0
+Customer App build:  dist/assets/index-CimpmMRJ.js  166.97 kB (built in 1.08s)
+Staff App build:     dist/assets/index-BH3VnpBh.js  219.94 kB (built in 1.19s)
+BUILD_EXIT=0
+```
+
+## Screenshots (Phase 5)
+- English (Database Copy & Move Guard): `docs/conversion/screens/settings-phase5-database-en.png`
+- Arabic RTL (Database Copy & Move Guard): `docs/conversion/screens/settings-phase5-database-ar.png`
+- English (Logs Copy): `docs/conversion/screens/settings-phase5-logs-copy-en.png`
+- Arabic RTL (Logs Copy): `docs/conversion/screens/settings-phase5-logs-copy-ar.png`
+
 ## Open Decisions for Owner
 1. **Backup targets**: Confirm configured named storage locations / mount paths and S3 bucket policy before Phase 4/5 execution.
 2. **Retention**: Confirm default retention period (currently 90 days per `docs/decisions.md`, configurable in admin settings) across backups, logs, and chat metadata.

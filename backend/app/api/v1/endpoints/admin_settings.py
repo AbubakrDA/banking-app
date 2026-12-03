@@ -22,6 +22,11 @@ from app.services.infrastructure.admin_settings_backup import (
     AdminSettingsBackupService,
     BackupTargetInfo,
 )
+from app.services.infrastructure.admin_settings_copy import (
+    AdminDataCopyItem,
+    AdminSettingsCopyService,
+    CopyTargetInfo,
+)
 from app.services.infrastructure.admin_settings_reports import (
     AdminReportPreviewResponse,
     AdminReportRecordItem,
@@ -63,6 +68,13 @@ class RunBackupRequest(BaseModel):
     target_name: str
     encrypt: bool = True
     notes: str | None = None
+
+
+class ExecuteCopyRequest(BaseModel):
+    resource_type: str
+    action: str = "copy"
+    target_name: str
+    destination_path: str | None = None
 
 
 @router.get("", response_model=APIResponse[AdminSettingsOverview])
@@ -550,6 +562,79 @@ async def run_encrypted_backup_and_restore_test(
         target_name=payload.target_name,
         encrypt=payload.encrypt,
         notes=payload.notes,
+    )
+    return APIResponse.ok(
+        data=item,
+        request_id=getattr(request.state, "request_id", None),
+        tenant_id=current_user.tenant_id,
+    )
+
+
+@router.get("/copy/targets", response_model=APIResponse[list[CopyTargetInfo]])
+async def list_configured_copy_targets(
+    request: Request,
+    _surface: Annotated[AuthenticatedUser, Depends(require_surface("staff"))],
+    current_user: Annotated[AuthenticatedUser, Depends(require_roles("admin"))],
+    resource_type: Annotated[str | None, Query()] = None,
+) -> APIResponse[list[CopyTargetInfo]]:
+    return APIResponse.ok(
+        data=AdminSettingsCopyService.list_targets(resource_type=resource_type),
+        request_id=getattr(request.state, "request_id", None),
+        tenant_id=current_user.tenant_id,
+    )
+
+
+@router.get("/copy/history", response_model=APIResponse[PaginatedResult[AdminDataCopyItem]])
+async def list_copy_history(
+    request: Request,
+    _surface: Annotated[AuthenticatedUser, Depends(require_surface("staff"))],
+    current_user: Annotated[AuthenticatedUser, Depends(require_roles("admin"))],
+    db: Annotated[AsyncSession, Depends(get_db)],
+    resource_type: Annotated[str | None, Query()] = None,
+    page: Annotated[int, Query(ge=1)] = 1,
+    page_size: Annotated[int, Query(ge=1, le=100)] = 20,
+) -> APIResponse[PaginatedResult[AdminDataCopyItem]]:
+    result = await AdminSettingsCopyService.list_copy_history(
+        db,
+        current_user,
+        resource_type=resource_type,
+        page=page,
+        page_size=page_size,
+    )
+    return APIResponse.ok(
+        data=result,
+        request_id=getattr(request.state, "request_id", None),
+        tenant_id=current_user.tenant_id,
+    )
+
+
+@router.post("/copy/execute", response_model=APIResponse[AdminDataCopyItem])
+async def execute_encrypted_copy_or_move(
+    payload: ExecuteCopyRequest,
+    request: Request,
+    response: Response,
+    _surface: Annotated[AuthenticatedUser, Depends(require_surface("staff"))],
+    current_user: Annotated[AuthenticatedUser, Depends(require_roles("admin"))],
+    db: Annotated[AsyncSession, Depends(get_db)],
+    x_logs_stepup_token: Annotated[str | None, Header(alias="X-Logs-Stepup-Token")] = None,
+    x_mfa_code: Annotated[str | None, Header(alias="X-MFA-Code")] = None,
+) -> APIResponse[AdminDataCopyItem]:
+    await enforce_logs_stepup(
+        current_user,
+        db,
+        response,
+        x_logs_stepup_token,
+        x_mfa_code,
+        action=f"admin_{payload.resource_type}_{payload.action}",
+        target_resource=f"admin:settings:copy:{payload.resource_type}:{payload.target_name}",
+    )
+    item = await AdminSettingsCopyService.execute_copy_or_move(
+        db,
+        current_user,
+        resource_type=payload.resource_type,
+        action=payload.action,
+        target_name=payload.target_name,
+        destination_path=payload.destination_path,
     )
     return APIResponse.ok(
         data=item,

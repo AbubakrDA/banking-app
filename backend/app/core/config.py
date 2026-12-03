@@ -81,6 +81,18 @@ class Settings(BaseSettings):
             "local_archive": "storage_data/backups/archive",
         }
     )
+    DATABASE_COPY_TARGETS: dict[str, str] = Field(
+        default_factory=lambda: {
+            "dr_replica_staging": "storage_data/copies/database/dr_staging",
+            "compliance_vault": "storage_data/copies/database/compliance_vault",
+        }
+    )
+    LOG_COPY_TARGETS: dict[str, str] = Field(
+        default_factory=lambda: {
+            "siem_archive": "storage_data/copies/logs/siem_archive",
+            "regulator_escrow": "storage_data/copies/logs/regulator_escrow",
+        }
+    )
 
     # Bank-Selectable Integrations (all off by default)
     ENABLE_MOBILE_MONEY_INTEGRATION: bool = Field(default=False)

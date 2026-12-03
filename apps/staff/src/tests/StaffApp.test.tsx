@@ -800,4 +800,138 @@ describe('Staff Operations App', () => {
     expect(document.documentElement.dir).toBe('rtl');
     expect(screen.getByText('النسخ الاحتياطي المشفر واختبار الاستعادة المؤقت')).toBeInTheDocument();
   });
+
+  it('renders Phase 5 Copy Database and Copy Logs allow-listed targets, move guard, and Arabic RTL', async () => {
+    const calledUrls: string[] = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockImplementation((url: string, init?: RequestInit) => {
+        calledUrls.push(url);
+        if (url.endsWith('/api/v1/auth/login')) {
+          return Promise.resolve({
+            ok: true,
+            json: async () => ({ success: true, data: { access_token: 'tok-adm', role: 'admin' } }),
+          });
+        }
+        if (url.endsWith('/api/v1/admin/settings')) {
+          return Promise.resolve({
+            ok: true,
+            json: async () => ({
+              success: true,
+              data: {
+                sections: ['users', 'database', 'deployment', 'backup', 'logs', 'chat_history', 'reports'],
+                deployment_mode: 'native',
+                cloud_notice: null,
+                items: [],
+              },
+            }),
+          });
+        }
+        if (url.includes('/api/v1/admin/settings/copy/targets')) {
+          const isDb = url.includes('resource_type=database');
+          return Promise.resolve({
+            ok: true,
+            json: async () => ({
+              success: true,
+              data: [
+                {
+                  name: isDb ? 'dr_replica_staging' : 'siem_archive',
+                  resource_type: isDb ? 'database' : 'logs',
+                  description: 'Configured target',
+                  encryption_required: true,
+                },
+              ],
+            }),
+          });
+        }
+        if (url.endsWith('/api/v1/admin/settings/copy/execute') && init?.method === 'POST') {
+          const body = JSON.parse(String(init.body || '{}')) as { resource_type: string; action: string; target_name: string };
+          if (body.action === 'move') {
+            return Promise.resolve({
+              ok: false,
+              status: 409,
+              json: async () => ({
+                success: false,
+                error: { code: 'CONFLICT', message: 'Moving the live database is refused. See docs/RUNBOOK.md.' },
+              }),
+            });
+          }
+          return Promise.resolve({
+            ok: true,
+            json: async () => ({
+              success: true,
+              data: {
+                id: 'cp-1',
+                resource_type: body.resource_type,
+                action: 'copy',
+                target_name: body.target_name,
+                status: 'COMPLETED',
+                is_encrypted: true,
+                size_bytes: 1024,
+                sha256_checksum: 'deadbeef123456',
+                row_count: 15,
+                requested_by_user_id: 'admin_1',
+                created_at: '2026-12-03T09:10:00Z',
+              },
+            }),
+          });
+        }
+        if (url.includes('/api/v1/admin/settings/copy/history')) {
+          return Promise.resolve({
+            ok: true,
+            json: async () => ({
+              success: true,
+              data: { items: [], total: 0, page: 1, page_size: 15 },
+            }),
+          });
+        }
+        if (url.endsWith('/api/v1/admin/logs/step-up')) {
+          return Promise.resolve({
+            ok: true,
+            json: async () => ({
+              success: true,
+              data: { stepup_token: 'stepup-copy-tok', idle_timeout_minutes: 5, expires_in_seconds: 300 },
+            }),
+          });
+        }
+        return Promise.resolve({
+          ok: true,
+          json: async () => ({ success: true, data: [] }),
+        });
+      })
+    );
+
+    render(<App />);
+    fireEvent.change(screen.getByLabelText(/Email/i), { target: { value: 'admin@example.com' } });
+    fireEvent.change(screen.getByLabelText(/Password/i), { target: { value: 'password123' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Sign In' }));
+
+    await waitFor(() => expect(screen.getByLabelText('admin-settings-console')).toBeInTheDocument());
+
+    fireEvent.change(screen.getByLabelText(/Settings Step-Up Code/i), { target: { value: '654321' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Unlock Settings Changes' }));
+    await waitFor(() =>
+      expect(screen.getByText('Step-up session active for configuration changes.')).toBeInTheDocument()
+    );
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Database' }));
+    await waitFor(() => expect(screen.getByLabelText('admin-settings-copy-database-section')).toBeInTheDocument());
+    expect(screen.getByText(/docs\/RUNBOOK\.md/)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Copy Database (Encrypted)' }));
+    await waitFor(() =>
+      expect(screen.getByRole('status')).toHaveTextContent('database copy -> dr_replica_staging: COMPLETED')
+    );
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Logs' }));
+    await waitFor(() => expect(screen.getByLabelText('admin-settings-copy-logs-section')).toBeInTheDocument());
+    fireEvent.click(screen.getByRole('button', { name: 'Copy Logs (Encrypted)' }));
+    await waitFor(() =>
+      expect(screen.getByRole('status')).toHaveTextContent('logs copy -> siem_archive: COMPLETED')
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'العربية' }));
+    expect(document.documentElement.dir).toBe('rtl');
+    expect(screen.getByText('نسخ السجلات المشفر (الأهداف المعتمدة فقط)')).toBeInTheDocument();
+  });
 });

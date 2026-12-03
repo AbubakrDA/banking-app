@@ -321,3 +321,24 @@ export interface AdminBackupItem {
   completed_at?: string | null;
   created_at: string;
 }
+
+export interface CopyTargetInfo {
+  name: string;
+  resource_type: 'database' | 'logs' | string;
+  description: string;
+  encrypted_required: boolean;
+}
+
+export interface AdminDataCopyItem {
+  id: string;
+  resource_type: 'database' | 'logs' | string;
+  action: 'copy' | 'move' | string;
+  target_name: string;
+  status: string;
+  is_encrypted: boolean;
+  size_bytes: number;
+  sha256_checksum: string;
+  row_count: number;
+  requested_by_user_id: string;
+  created_at: string;
+}
