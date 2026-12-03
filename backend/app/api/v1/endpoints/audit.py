@@ -39,7 +39,7 @@ class AuditChainVerifyResponse(BaseModel):
 async def list_audit_logs(
     request: Request,
     _surface: Annotated[AuthenticatedUser, Depends(require_surface("staff"))],
-    current_user: Annotated[AuthenticatedUser, Depends(require_roles("risk_officer", "admin"))],
+    current_user: Annotated[AuthenticatedUser, Depends(require_roles("admin"))],
     db: Annotated[AsyncSession, Depends(get_db)],
     limit: Annotated[int, Query(ge=1, le=500)] = 100,
 ) -> APIResponse[list[AuditEntryRead]]:

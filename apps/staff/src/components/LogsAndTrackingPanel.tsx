@@ -11,6 +11,7 @@ import {
   formatMinorCurrency,
   Language,
   LimitChangeItem,
+  stepUpLogsSession,
   TransferTrackingItem,
   translations,
   UserRole,
@@ -30,7 +31,11 @@ export const LogsAndTrackingPanel: React.FC<LogsAndTrackingPanelProps> = ({ lang
   const isAdmin = role === 'admin';
   const isAuthorized = role === 'admin' || role === 'risk_officer';
 
-  const [activeTab, setActiveTab] = useState<TabKey>('audit');
+  const [activeTab, setActiveTab] = useState<TabKey>(isAdmin ? 'audit' : 'transfers');
+  const [stepupToken, setStepupToken] = useState<string | null>(null);
+  const [mfaCode, setMfaCode] = useState('');
+  const [idleTimeoutMinutes, setIdleTimeoutMinutes] = useState(5);
+  const [lastActivityMs, setLastActivityMs] = useState<number>(Date.now());
   const [verifyData, setVerifyData] = useState<AuditChainVerifyData | null>(null);
   const [lastVerifiedAt, setLastVerifiedAt] = useState<string>('');
   const [panelError, setPanelError] = useState<string | null>(null);
@@ -76,18 +81,24 @@ export const LogsAndTrackingPanel: React.FC<LogsAndTrackingPanelProps> = ({ lang
   }, [t.auditChainBroken]);
 
   const loadLogs = useCallback(
-    async (pageNum: number) => {
+    async (pageNum: number, tokenOverride?: string) => {
+      const tok = tokenOverride ?? stepupToken;
+      if (!isAdmin || !tok) return;
       try {
         setPanelError(null);
-        const res = await fetchAdminLogs({
-          event_type: logEventType || undefined,
-          actor_role: logActorRole || undefined,
-          tenant: logTenant || undefined,
-          date_from: logDateFrom ? `${logDateFrom}T00:00:00Z` : undefined,
-          date_to: logDateTo ? `${logDateTo}T23:59:59Z` : undefined,
-          page: pageNum,
-          page_size: PAGE_SIZE,
-        });
+        setLastActivityMs(Date.now());
+        const res = await fetchAdminLogs(
+          {
+            event_type: logEventType || undefined,
+            actor_role: logActorRole || undefined,
+            tenant: logTenant || undefined,
+            date_from: logDateFrom ? `${logDateFrom}T00:00:00Z` : undefined,
+            date_to: logDateTo ? `${logDateTo}T23:59:59Z` : undefined,
+            page: pageNum,
+            page_size: PAGE_SIZE,
+          },
+          tok
+        );
         setLogItems(res.items);
         setLogTotal(res.total);
         setLogPage(pageNum);
@@ -95,13 +106,14 @@ export const LogsAndTrackingPanel: React.FC<LogsAndTrackingPanelProps> = ({ lang
         setPanelError(err instanceof Error ? err.message : 'Failed to load logs');
       }
     },
-    [logActorRole, logDateFrom, logDateTo, logEventType, logTenant]
+    [isAdmin, logActorRole, logDateFrom, logDateTo, logEventType, logTenant, stepupToken]
   );
 
   const loadTransfers = useCallback(
     async (pageNum: number) => {
       try {
         setPanelError(null);
+        setLastActivityMs(Date.now());
         const res = await fetchTransferTracking({
           status: xferStatus || undefined,
           page: pageNum,
@@ -118,16 +130,21 @@ export const LogsAndTrackingPanel: React.FC<LogsAndTrackingPanelProps> = ({ lang
   );
 
   const loadAgentActivity = useCallback(
-    async (pageNum: number) => {
-      if (!isAdmin) return;
+    async (pageNum: number, tokenOverride?: string) => {
+      const tok = tokenOverride ?? stepupToken;
+      if (!isAdmin || !tok) return;
       try {
         setPanelError(null);
-        const res = await fetchAgentActivity({
-          status: agentStatus || undefined,
-          tool_name: agentToolName || undefined,
-          page: pageNum,
-          page_size: PAGE_SIZE,
-        });
+        setLastActivityMs(Date.now());
+        const res = await fetchAgentActivity(
+          {
+            status: agentStatus || undefined,
+            tool_name: agentToolName || undefined,
+            page: pageNum,
+            page_size: PAGE_SIZE,
+          },
+          tok
+        );
         setAgentItems(res.items);
         setAgentTotal(res.total);
         setAgentPage(pageNum);
@@ -135,19 +152,24 @@ export const LogsAndTrackingPanel: React.FC<LogsAndTrackingPanelProps> = ({ lang
         setPanelError(err instanceof Error ? err.message : 'Failed to load agent activity');
       }
     },
-    [agentStatus, agentToolName, isAdmin]
+    [agentStatus, agentToolName, isAdmin, stepupToken]
   );
 
   const loadLimitChanges = useCallback(
-    async (pageNum: number) => {
-      if (!isAdmin) return;
+    async (pageNum: number, tokenOverride?: string) => {
+      const tok = tokenOverride ?? stepupToken;
+      if (!isAdmin || !tok) return;
       try {
         setPanelError(null);
-        const res = await fetchLimitChanges({
-          event_type: limitEventType || undefined,
-          page: pageNum,
-          page_size: PAGE_SIZE,
-        });
+        setLastActivityMs(Date.now());
+        const res = await fetchLimitChanges(
+          {
+            event_type: limitEventType || undefined,
+            page: pageNum,
+            page_size: PAGE_SIZE,
+          },
+          tok
+        );
         setLimitItems(res.items);
         setLimitTotal(res.total);
         setLimitPage(pageNum);
@@ -155,24 +177,57 @@ export const LogsAndTrackingPanel: React.FC<LogsAndTrackingPanelProps> = ({ lang
         setPanelError(err instanceof Error ? err.message : 'Failed to load limit changes');
       }
     },
-    [isAdmin, limitEventType]
+    [isAdmin, limitEventType, stepupToken]
   );
 
   useEffect(() => {
     if (!isAuthorized) return;
     void loadChainStatus();
-    void loadLogs(1);
+    if (!isAdmin) {
+      void loadTransfers(1);
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isAuthorized]);
+  }, [isAuthorized, isAdmin]);
+
+  useEffect(() => {
+    if (!isAdmin || !stepupToken) return;
+    const timeoutMs = idleTimeoutMinutes * 60 * 1000;
+    const timer = setTimeout(() => {
+      setStepupToken(null);
+      setLogItems([]);
+      setAgentItems([]);
+      setLimitItems([]);
+      setPanelError(t.logsLockedNotice);
+    }, timeoutMs);
+    return () => clearTimeout(timer);
+  }, [idleTimeoutMinutes, isAdmin, lastActivityMs, stepupToken, t.logsLockedNotice]);
 
   if (!isAuthorized) {
     return null;
   }
 
+  const handleStepUp = async (e: React.FormEvent) => {
+    e.preventDefault();
+    try {
+      setPanelError(null);
+      const res = await stepUpLogsSession(mfaCode);
+      setStepupToken(res.stepup_token);
+      setIdleTimeoutMinutes(res.idle_timeout_minutes || 5);
+      setLastActivityMs(Date.now());
+      setMfaCode('');
+      if (activeTab === 'audit') void loadLogs(1, res.stepup_token);
+      if (activeTab === 'agent') void loadAgentActivity(1, res.stepup_token);
+      if (activeTab === 'limits') void loadLimitChanges(1, res.stepup_token);
+    } catch (err) {
+      setPanelError(err instanceof Error ? err.message : t.logsLockedNotice);
+    }
+  };
+
   const handleTabChange = (tab: TabKey) => {
     setExpandedRowId(null);
     setActiveTab(tab);
-    if (tab === 'audit') void loadLogs(1);
+    setLastActivityMs(Date.now());
+    if (tab === 'audit' && isAdmin) void loadLogs(1);
     if (tab === 'transfers') void loadTransfers(1);
     if (tab === 'agent' && isAdmin) void loadAgentActivity(1);
     if (tab === 'limits' && isAdmin) void loadLimitChanges(1);
@@ -187,10 +242,7 @@ export const LogsAndTrackingPanel: React.FC<LogsAndTrackingPanelProps> = ({ lang
         { key: 'agent', label: t.tabAgentActivity },
         { key: 'limits', label: t.tabLimitChanges },
       ]
-    : [
-        { key: 'audit', label: t.tabAuditLog },
-        { key: 'transfers', label: t.tabTransfers },
-      ];
+    : [{ key: 'transfers', label: t.tabTransfers }];
 
   const cardStyle: React.CSSProperties = {
     background: '#ffffff',
@@ -360,8 +412,56 @@ export const LogsAndTrackingPanel: React.FC<LogsAndTrackingPanelProps> = ({ lang
         })}
       </div>
 
-      {/* Tab 1: Audit Log */}
-      {activeTab === 'audit' && (
+      {/* MFA Step-Up Prompt for Admin Logs */}
+      {isAdmin && !stepupToken && activeTab !== 'transfers' && (
+        <form
+          onSubmit={(e) => void handleStepUp(e)}
+          aria-label="logs-mfa-stepup-form"
+          style={{
+            background: '#f8fafc',
+            border: '1px solid #cbd5e1',
+            borderRadius: 8,
+            padding: 12,
+            marginBottom: 14,
+            display: 'flex',
+            flexWrap: 'wrap',
+            gap: 10,
+            alignItems: 'flex-end',
+          }}
+        >
+          <div>
+            <strong style={{ display: 'block', fontSize: 13, marginBottom: 4 }}>{t.mfaStepUpTitle}</strong>
+            <label htmlFor="logs-mfa-code" style={{ display: 'block', fontSize: 12 }}>
+              {t.mfaCodeLabel}
+            </label>
+            <input
+              id="logs-mfa-code"
+              type="password"
+              value={mfaCode}
+              onChange={(e) => setMfaCode(e.target.value)}
+              required
+              style={inputStyle}
+            />
+          </div>
+          <button
+            type="submit"
+            style={{
+              background: '#0b1d33',
+              color: '#ffffff',
+              border: 'none',
+              borderRadius: 6,
+              padding: '7px 14px',
+              cursor: 'pointer',
+              fontWeight: 600,
+            }}
+          >
+            {t.unlockLogsButton}
+          </button>
+        </form>
+      )}
+
+      {/* Tab 1: Audit Log (admin only) */}
+      {isAdmin && activeTab === 'audit' && stepupToken && (
         <div role="tabpanel" aria-label={t.tabAuditLog}>
           <form
             onSubmit={(e) => {
@@ -622,7 +722,7 @@ export const LogsAndTrackingPanel: React.FC<LogsAndTrackingPanelProps> = ({ lang
       )}
 
       {/* Tab 3: Agent Activity (admin only) */}
-      {isAdmin && activeTab === 'agent' && (
+      {isAdmin && activeTab === 'agent' && stepupToken && (
         <div role="tabpanel" aria-label={t.tabAgentActivity}>
           <form
             onSubmit={(e) => {
@@ -741,7 +841,7 @@ export const LogsAndTrackingPanel: React.FC<LogsAndTrackingPanelProps> = ({ lang
       )}
 
       {/* Tab 4: Limit Changes (admin only) */}
-      {isAdmin && activeTab === 'limits' && (
+      {isAdmin && activeTab === 'limits' && stepupToken && (
         <div role="tabpanel" aria-label={t.tabLimitChanges}>
           <form
             onSubmit={(e) => {

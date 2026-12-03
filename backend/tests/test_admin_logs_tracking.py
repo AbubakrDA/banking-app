@@ -39,21 +39,26 @@ async def test_admin_logs_tracking_rbac_403_for_unauthorized_roles(client: Async
             res = await client.get(ep, headers=headers)
             assert res.status_code == 403, f"Expected 403 for role={role} on {ep}, got {res.status_code}"
 
-    # Risk officer sees audit logs and transfer tracking, but NOT agent activity or limit changes
+    # Risk officer sees transfer tracking ONLY; logs, agent activity, limit changes, and /audit are 403
     risk_headers = _auth("risk_01", "risk_officer", tenant)
-    assert (await client.get("/api/v1/admin/logs", headers=risk_headers)).status_code == 200
+    assert (await client.get("/api/v1/admin/logs", headers=risk_headers)).status_code == 403
     assert (await client.get("/api/v1/admin/transfers/tracking", headers=risk_headers)).status_code == 200
     assert (await client.get("/api/v1/admin/agent-activity", headers=risk_headers)).status_code == 403
     assert (await client.get("/api/v1/admin/limit-changes", headers=risk_headers)).status_code == 403
+    assert (await client.get("/api/v1/audit", headers=risk_headers)).status_code == 403
 
-    # Admin sees all three
+    # Admin gets 403 on logs/agent/limit-changes without step-up, and 200 after MFA step-up
     admin_headers = _auth("admin_01", "admin", tenant)
+    assert (await client.get("/api/v1/admin/logs", headers=admin_headers)).status_code == 403
+    stepup = await client.post("/api/v1/admin/logs/step-up", headers={**admin_headers, "X-MFA-Code": "123456"})
+    assert stepup.status_code == 200
+    stepup_headers = {**admin_headers, "X-Logs-Stepup-Token": stepup.json()["data"]["stepup_token"]}
     for ep in endpoints:
-        res = await client.get(ep, headers=admin_headers)
+        res = await client.get(ep, headers=stepup_headers)
         assert res.status_code == 200, f"Expected 200 for admin on {ep}, got {res.status_code}"
 
     # Cross-tenant filter is refused
-    cross_res = await client.get("/api/v1/admin/logs?tenant=other_tenant", headers=admin_headers)
+    cross_res = await client.get("/api/v1/admin/logs?tenant=other_tenant", headers=stepup_headers)
     assert cross_res.status_code == 403
 
 
@@ -181,13 +186,16 @@ async def test_admin_logs_tracking_no_unmasked_pii_in_any_response(client: Async
         break
 
     admin_headers = _auth("admin_pii_01", "admin", tenant)
+    stepup = await client.post("/api/v1/admin/logs/step-up", headers={**admin_headers, "X-MFA-Code": "123456"})
+    assert stepup.status_code == 200
+    stepup_headers = {**admin_headers, "X-Logs-Stepup-Token": stepup.json()["data"]["stepup_token"]}
     for ep in (
         "/api/v1/admin/logs",
         "/api/v1/admin/transfers/tracking",
         "/api/v1/admin/agent-activity",
         "/api/v1/admin/limit-changes",
     ):
-        res = await client.get(ep, headers=admin_headers)
+        res = await client.get(ep, headers=stepup_headers)
         assert res.status_code == 200
         body = json.dumps(res.json())
         assert raw_acct not in body, f"Unmasked account leaked in {ep}"
@@ -237,8 +245,11 @@ async def test_admin_logs_tracking_each_access_writes_audit_and_pagination_is_st
         break
 
     # Paginate page 1 and page 2 deterministically with page_size=2
-    r_p1 = await client.get("/api/v1/admin/logs?page=1&page_size=2&actor_role=customer", headers=admin_headers)
-    r_p2 = await client.get("/api/v1/admin/logs?page=2&page_size=2&actor_role=customer", headers=admin_headers)
+    stepup = await client.post("/api/v1/admin/logs/step-up", headers={**admin_headers, "X-MFA-Code": "123456"})
+    assert stepup.status_code == 200
+    stepup_headers = {**admin_headers, "X-Logs-Stepup-Token": stepup.json()["data"]["stepup_token"]}
+    r_p1 = await client.get("/api/v1/admin/logs?page=1&page_size=2&actor_role=customer", headers=stepup_headers)
+    r_p2 = await client.get("/api/v1/admin/logs?page=2&page_size=2&actor_role=customer", headers=stepup_headers)
     assert r_p1.status_code == 200
     assert r_p2.status_code == 200
     p1_ids = [item["id"] for item in r_p1.json()["data"]["items"]]
@@ -248,9 +259,9 @@ async def test_admin_logs_tracking_each_access_writes_audit_and_pagination_is_st
     assert set(p1_ids).isdisjoint(set(p2_ids))
 
     # Access tracking, agent-activity, and limit-changes too
-    assert (await client.get("/api/v1/admin/transfers/tracking?page=1&page_size=2", headers=admin_headers)).status_code == 200
-    assert (await client.get("/api/v1/admin/agent-activity?page=1&page_size=2", headers=admin_headers)).status_code == 200
-    limit_res = await client.get("/api/v1/admin/limit-changes?page=1&page_size=2", headers=admin_headers)
+    assert (await client.get("/api/v1/admin/transfers/tracking?page=1&page_size=2", headers=stepup_headers)).status_code == 200
+    assert (await client.get("/api/v1/admin/agent-activity?page=1&page_size=2", headers=stepup_headers)).status_code == 200
+    limit_res = await client.get("/api/v1/admin/limit-changes?page=1&page_size=2", headers=stepup_headers)
     assert limit_res.status_code == 200
     assert len(limit_res.json()["data"]["items"]) == 2
 

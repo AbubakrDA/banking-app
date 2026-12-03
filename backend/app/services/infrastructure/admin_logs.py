@@ -1,15 +1,21 @@
-"""Read-only, PII-redacted admin log, transfer tracking, and agent activity service."""
+"""Read-only, PII-redacted admin log, transfer tracking, agent activity, step-up, and retention service."""
 
+import base64
+import hashlib
+import hmac
+import json
 import re
+import time
 import uuid
-from datetime import datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from pydantic import BaseModel
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.auth import AuthenticatedUser
+from app.core.config import settings
 from app.models.banking import BankAccount, BankTransfer, RiskAlert
 from app.models.customer import Customer
 from app.models.enterprise import AuditLog
@@ -98,6 +104,70 @@ class LimitChangeItem(BaseModel):
     status: str
     details: dict[str, Any] | None = None
     created_at: datetime
+
+
+class LogsStepUpResponse(BaseModel):
+    stepup_token: str
+    idle_timeout_minutes: int
+    expires_in_seconds: int
+
+
+class LogPurgeResponse(BaseModel):
+    purged_tool_executions: int
+    retention_days: int
+    cutoff_iso: str
+
+
+def issue_logs_stepup_token(
+    user: AuthenticatedUser,
+    *,
+    idle_timeout_minutes: int | None = None,
+    now_ts: int | None = None,
+) -> str:
+    """Issue a short-lived HMAC-signed token bound to admin user, tenant, and idle window."""
+    ttl_minutes = idle_timeout_minutes if idle_timeout_minutes is not None else settings.LOGS_STEPUP_IDLE_TIMEOUT_MINUTES
+    issued_at = now_ts if now_ts is not None else int(time.time())
+    payload = {
+        "sub": user.user_id,
+        "tenant_id": user.tenant_id,
+        "role": user.role,
+        "scope": "admin_logs",
+        "iat": issued_at,
+        "exp": issued_at + (ttl_minutes * 60),
+    }
+    raw = json.dumps(payload, separators=(",", ":"), sort_keys=True).encode()
+    b64_payload = base64.urlsafe_b64encode(raw).decode().rstrip("=")
+    sig = hmac.new(settings.SECRET_KEY.encode(), b64_payload.encode(), hashlib.sha256).hexdigest()
+    return f"{b64_payload}.{sig}"
+
+
+def verify_logs_stepup_token(
+    token: str,
+    user: AuthenticatedUser,
+    *,
+    now_ts: int | None = None,
+) -> bool:
+    """Verify HMAC signature, scope, user/tenant binding, and idle expiry."""
+    if "." not in token:
+        return False
+    b64_payload, sig = token.split(".", 1)
+    expected_sig = hmac.new(settings.SECRET_KEY.encode(), b64_payload.encode(), hashlib.sha256).hexdigest()
+    if not hmac.compare_digest(sig, expected_sig):
+        return False
+    try:
+        padding = "=" * (-len(b64_payload) % 4)
+        payload = json.loads(base64.urlsafe_b64decode(b64_payload + padding).decode())
+    except (ValueError, UnicodeDecodeError, json.JSONDecodeError):
+        return False
+    current = now_ts if now_ts is not None else int(time.time())
+    return (
+        payload.get("scope") == "admin_logs"
+        and payload.get("sub") == user.user_id
+        and payload.get("tenant_id") == user.tenant_id
+        and payload.get("role") == "admin"
+        and isinstance(payload.get("exp"), int)
+        and current < payload["exp"]
+    )
 
 
 _LIMIT_CHANGE_EVENT_TYPES = (
@@ -551,3 +621,50 @@ class AdminLogTrackingService:
         )
         await db.commit()
         return PaginatedResult(items=items, total=total, page=page, page_size=page_size)
+
+    @classmethod
+    async def purge_expired_logs(
+        cls,
+        db: AsyncSession,
+        user: AuthenticatedUser,
+        *,
+        retention_days: int | None = None,
+        now: datetime | None = None,
+    ) -> LogPurgeResponse:
+        """Delete tool execution records older than retention_days and audit the purge."""
+        effective_days = retention_days if retention_days is not None else settings.LOG_RETENTION_DAYS
+        current_time = now or datetime.now(UTC)
+        cutoff = current_time - timedelta(days=effective_days)
+
+        count_stmt = select(func.count(ToolExecution.id)).where(
+            ToolExecution.tenant_id == user.tenant_id,
+            ToolExecution.created_at < cutoff,
+        )
+        purged_count = int((await db.execute(count_stmt)).scalar() or 0)
+        if purged_count > 0:
+            await db.execute(
+                delete(ToolExecution).where(
+                    ToolExecution.tenant_id == user.tenant_id,
+                    ToolExecution.created_at < cutoff,
+                )
+            )
+
+        cutoff_iso = cutoff.isoformat()
+        await BankingService.record_audit(
+            db,
+            user,
+            event_type="LOG_RETENTION_PURGE",
+            target_resource="admin:logs:retention",
+            status="SUCCESS",
+            details={
+                "retention_days": effective_days,
+                "cutoff_iso": cutoff_iso,
+                "purged_tool_executions": purged_count,
+            },
+        )
+        await db.commit()
+        return LogPurgeResponse(
+            purged_tool_executions=purged_count,
+            retention_days=effective_days,
+            cutoff_iso=cutoff_iso,
+        )

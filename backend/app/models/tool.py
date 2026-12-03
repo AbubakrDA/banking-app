@@ -4,6 +4,7 @@ from typing import Any
 from sqlalchemy import JSON, Boolean, DateTime, Float, String, Text
 from sqlalchemy.orm import Mapped, mapped_column
 
+from app.core.log_crypto import EncryptedJSON, EncryptedText
 from app.models.base import TenantScopedModel
 
 
@@ -33,9 +34,9 @@ class ToolExecution(TenantScopedModel):
         index=True,
         comment="pending | requires_approval | approved | rejected | success | failed | timed_out",
     )
-    input_parameters: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False)
-    raw_result: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
-    error_message: Mapped[str | None] = mapped_column(Text, nullable=True)
+    input_parameters: Mapped[dict[str, Any]] = mapped_column(EncryptedJSON, nullable=False)
+    raw_result: Mapped[dict[str, Any] | None] = mapped_column(EncryptedJSON, nullable=True)
+    error_message: Mapped[str | None] = mapped_column(EncryptedText, nullable=True)
     duration_ms: Mapped[float] = mapped_column(Float, default=0.0, nullable=False)
     approved_by: Mapped[str | None] = mapped_column(String(64), nullable=True)
     approved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)

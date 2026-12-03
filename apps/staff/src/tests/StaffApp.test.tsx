@@ -121,6 +121,15 @@ describe('Staff Operations App', () => {
             }),
           });
         }
+        if (url.endsWith('/api/v1/admin/logs/step-up')) {
+          return Promise.resolve({
+            ok: true,
+            json: async () => ({
+              success: true,
+              data: { stepup_token: 'stepup-tok-1', idle_timeout_minutes: 5, expires_in_seconds: 300 },
+            }),
+          });
+        }
         if (url.includes('/api/v1/admin/logs')) {
           return Promise.resolve({
             ok: true,
@@ -249,6 +258,10 @@ describe('Staff Operations App', () => {
     expect(screen.getByLabelText('audit-chain-status-banner')).toHaveTextContent('Broken at ID: aud-broken-7');
     expect(screen.getByLabelText('audit-chain-status-banner')).toHaveTextContent('Last verified:');
 
+    // Complete MFA step-up before loading logs
+    fireEvent.change(screen.getByLabelText(/MFA Verification Code/i), { target: { value: '123456' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Unlock Logs' }));
+
     await waitFor(() => expect(screen.getByText('TRANSFER_BLOCKED')).toBeInTheDocument());
     fireEvent.click(screen.getByRole('button', { name: 'Show details' }));
     expect(screen.getByText(/abcd1234/)).toBeInTheDocument();
@@ -276,7 +289,7 @@ describe('Staff Operations App', () => {
     expect(forbiddenAuditCalls).toEqual([]);
   });
 
-  it('restricts risk officer to Audit log and Transfers tabs only', async () => {
+    it('restricts risk officer to Transfers tab only', async () => {
     const calledUrls: string[] = [];
     vi.stubGlobal(
       'fetch',
@@ -312,10 +325,11 @@ describe('Staff Operations App', () => {
     fireEvent.change(screen.getByLabelText(/Password/i), { target: { value: 'password123' } });
     fireEvent.click(screen.getByRole('button', { name: 'Sign In' }));
 
-    await waitFor(() => expect(screen.getByRole('tab', { name: 'Audit log' })).toBeInTheDocument());
-    expect(screen.getByRole('tab', { name: 'Transfers' })).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole('tab', { name: 'Transfers' })).toBeInTheDocument());
+    expect(screen.queryByRole('tab', { name: 'Audit log' })).not.toBeInTheDocument();
     expect(screen.queryByRole('tab', { name: 'Agent activity' })).not.toBeInTheDocument();
     expect(screen.queryByRole('tab', { name: 'Limit changes' })).not.toBeInTheDocument();
+    expect(calledUrls.some((u) => u.includes('/api/v1/admin/logs'))).toBe(false);
     expect(calledUrls.some((u) => u.includes('/api/v1/admin/agent-activity'))).toBe(false);
     expect(calledUrls.some((u) => u.includes('/api/v1/admin/limit-changes'))).toBe(false);
     expect(calledUrls.some((u) => /\/api\/v1\/audit(\?|$)/.test(u))).toBe(false);

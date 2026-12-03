@@ -93,6 +93,10 @@ export const translations = {
     ofLabel: 'of',
     noRecordsFound: 'No records match the current filters.',
     noBlockingCheck: 'None',
+    mfaStepUpTitle: 'MFA Step-Up Required for Logs',
+    mfaCodeLabel: 'MFA Verification Code (6+ chars)',
+    unlockLogsButton: 'Unlock Logs',
+    logsLockedNotice: 'Admin logs session locked or expired after idle timeout.',
   },
   ar: {
     appCustomerTitle: 'بوابة عملاء كونفيرسا بنك',
@@ -186,6 +190,10 @@ export const translations = {
     ofLabel: 'من',
     noRecordsFound: 'لا توجد سجلات مطابقة للمرشحات الحالية.',
     noBlockingCheck: 'لا يوجد',
+    mfaStepUpTitle: 'مطلوب تحقق إضافي (MFA) لعرض السجلات',
+    mfaCodeLabel: 'رمز التحقق MFA (6 أحرف فأكثر)',
+    unlockLogsButton: 'فتح السجلات',
+    logsLockedNotice: 'تم قفل جلسة السجلات أو انتهت مهلة الخمول.',
   },
 } as const;
 

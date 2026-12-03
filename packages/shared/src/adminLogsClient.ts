@@ -18,6 +18,12 @@ export interface AdminLogFilters {
   page_size?: number;
 }
 
+export interface LogsStepUpData {
+  stepup_token: string;
+  idle_timeout_minutes: number;
+  expires_in_seconds: number;
+}
+
 export interface TransferTrackingFilters {
   status?: string;
   page?: number;
@@ -70,8 +76,17 @@ export async function fetchAuditChainStatus(): Promise<AuditChainVerifyData> {
   return res as AuditChainVerifyData;
 }
 
+export async function stepUpLogsSession(mfaCode: string): Promise<LogsStepUpData> {
+  return apiRequest<LogsStepUpData>('/api/v1/admin/logs/step-up', {
+    method: 'POST',
+    headers: { 'X-MFA-Code': mfaCode },
+    body: JSON.stringify({ mfa_code: mfaCode }),
+  });
+}
+
 export async function fetchAdminLogs(
-  filters: AdminLogFilters = {}
+  filters: AdminLogFilters = {},
+  stepupToken?: string
 ): Promise<PaginatedResult<AdminAuditLogItem>> {
   const page = filters.page ?? 1;
   const pageSize = filters.page_size ?? 10;
@@ -85,7 +100,8 @@ export async function fetchAdminLogs(
     page_size: pageSize,
   });
   const res = await apiRequest<PaginatedResult<AdminAuditLogItem> | AdminAuditLogItem[]>(
-    `/api/v1/admin/logs${query}`
+    `/api/v1/admin/logs${query}`,
+    stepupToken ? { headers: { 'X-Logs-Stepup-Token': stepupToken } } : {}
   );
   return normalizePaginated(res, page, pageSize);
 }
@@ -107,7 +123,8 @@ export async function fetchTransferTracking(
 }
 
 export async function fetchAgentActivity(
-  filters: AgentActivityFilters = {}
+  filters: AgentActivityFilters = {},
+  stepupToken?: string
 ): Promise<PaginatedResult<AgentActivityItem>> {
   const page = filters.page ?? 1;
   const pageSize = filters.page_size ?? 10;
@@ -118,13 +135,15 @@ export async function fetchAgentActivity(
     page_size: pageSize,
   });
   const res = await apiRequest<PaginatedResult<AgentActivityItem> | AgentActivityItem[]>(
-    `/api/v1/admin/agent-activity${query}`
+    `/api/v1/admin/agent-activity${query}`,
+    stepupToken ? { headers: { 'X-Logs-Stepup-Token': stepupToken } } : {}
   );
   return normalizePaginated(res, page, pageSize);
 }
 
 export async function fetchLimitChanges(
-  filters: LimitChangeFilters = {}
+  filters: LimitChangeFilters = {},
+  stepupToken?: string
 ): Promise<PaginatedResult<LimitChangeItem>> {
   const page = filters.page ?? 1;
   const pageSize = filters.page_size ?? 10;
@@ -134,7 +153,8 @@ export async function fetchLimitChanges(
     page_size: pageSize,
   });
   const res = await apiRequest<PaginatedResult<LimitChangeItem> | LimitChangeItem[]>(
-    `/api/v1/admin/limit-changes${query}`
+    `/api/v1/admin/limit-changes${query}`,
+    stepupToken ? { headers: { 'X-Logs-Stepup-Token': stepupToken } } : {}
   );
   return normalizePaginated(res, page, pageSize);
 }

@@ -72,6 +72,9 @@ class Settings(BaseSettings):
     ENABLE_SANCTIONS_SCREENING_APPROVED: bool = Field(default=False)
     ENABLE_MFA_VERIFICATION: bool = Field(default=False)
     MFA_PROVIDER: str = Field(default="stub")
+    LOGS_STEPUP_IDLE_TIMEOUT_MINUTES: int = Field(default=5, ge=1)
+    LOG_RETENTION_DAYS: int = Field(default=90, ge=1)
+    LOG_ENCRYPTION_KEY: str | None = Field(default=None)
 
     # Bank-Selectable Integrations (all off by default)
     ENABLE_MOBILE_MONEY_INTEGRATION: bool = Field(default=False)

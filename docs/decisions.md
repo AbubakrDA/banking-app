@@ -23,3 +23,6 @@
 9. **Deterministic Non-Security Feature Hashing (`VectorEmbedder`) — *Needs Reviewer Acceptance*:**
    The MD5 calls in `backend/app/services/rag/embedder.py` (lines 27 and 36) use `usedforsecurity=False` because embeddings are persisted in the database, and switching the hash algorithm would change existing vectors and break similarity compatibility with already-indexed chunks.
    - *Reviewer Acceptance Required:* Needs reviewer acceptance that non-security `hashlib.md5(..., usedforsecurity=False)` remains acceptable rather than re-indexing all embeddings with SHA-256.
+10. **Log Retention Period (`LOG_RETENTION_DAYS`, default `90` days) — *Needs Owner Confirmation*:**
+    Tool execution logs older than `LOG_RETENTION_DAYS` (default `90` days; configurable in environment and `.env.example`) are eligible for audited scheduled purge (`LOG_RETENTION_PURGE`). Immutable hash-chained `audit_logs` records are preserved intact so `/api/v1/audit/verify` remains valid unless an owner-approved archiving policy is defined.
+    - *Owner Confirmation Required:* Owner must confirm the `90`-day default retention period (and `LOGS_STEPUP_IDLE_TIMEOUT_MINUTES`, default `5` minutes) before production rollout.

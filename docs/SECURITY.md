@@ -31,7 +31,7 @@
 
 ## Open Security Tickets
 
-- **`SEC-AUDIT-01` (`Open` — `backend/app/api/v1/endpoints/audit.py` `GET /api/v1/audit`):** `GET /api/v1/audit` (`list_audit_logs`) returns raw, unredacted `details` and `target_resource` fields to `risk_officer` and `admin`. Until remediated, staff dashboards must use `GET /api/v1/admin/logs` (which redacts PII via `RedactionService` and omits `actor_email`) and must not call `GET /api/v1/audit`.
+- **`SEC-AUDIT-01` (`Mitigated — Admin Only` — `backend/app/api/v1/endpoints/audit.py` `GET /api/v1/audit`):** `GET /api/v1/audit` (`list_audit_logs`) returns raw, unredacted `details` and `target_resource` fields. As of `security/log-access-2026-12-03`, `GET /api/v1/audit` is restricted strictly to `admin` (`risk_officer` removed -> `403`), matching `GET /api/v1/admin/logs`. Staff dashboards continue to use `GET /api/v1/admin/logs` (PII-redacted via `RedactionService`, omitting `actor_email`, encrypted at rest, and gated behind MFA step-up).
 
 ## Triage Decisions
 
