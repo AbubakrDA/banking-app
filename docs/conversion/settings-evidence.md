@@ -254,6 +254,81 @@ BUILD_EXIT=0
 - English (Reports Section): `docs/conversion/screens/settings-phase3-reports-en.png`
 - Arabic RTL (Reports Section): `docs/conversion/screens/settings-phase3-reports-ar.png`
 
+---
+
+## Phase 4 Summary (Backup and Restore)
+- **Configuration & Service**:
+  - Added configured named `BACKUP_TARGETS` (`local_primary`, `local_archive`) in `backend/app/core/config.py`.
+  - Added `AdminSettingsBackupService` in `backend/app/services/infrastructure/admin_settings_backup.py`:
+    - Refuses unencrypted backups (`encrypt=False` -> `400`, audited `ADMIN_SETTINGS_UNENCRYPTED_BACKUP_REFUSED`) and non-configured targets (`400`).
+    - Serializes tenant DB snapshot across 18 tables in FK dependency order, compresses and encrypts at rest with Fernet (`get_log_encryption_key()`), writes atomically inside configured allow-listed directory.
+    - Executes mandatory temporary SQLite DB restore (`_verify_restore_in_temp_db`) with `PRAGMA foreign_keys=ON`, decrypts, verifies SHA-256 checksum, inserts and queries back every table row count.
+    - Marks `BackupRecord.status = "COMPLETED"` ONLY if the restore test passes (`RestoreDrill.status = "SUCCESS"`); any failure marks BOTH `BackupRecord.status = "FAILED"` and `RestoreDrill.status = "FAILED"`. Records both backup & restore events in `AuditLog`.
+- **API & UI**:
+  - Endpoints in `backend/app/api/v1/endpoints/admin_settings.py`: `GET /api/v1/admin/settings/backup/targets`, `GET /api/v1/admin/settings/backup/history`, and `POST /api/v1/admin/settings/backup/run` (`admin`-only, step-up MFA required on run).
+  - UI in `apps/staff/src/components/AdminSettingsBackupSection.tsx`, shared client & types (`adminSettingsClient.ts`, `types.ts`, `translations.ts`), and Vitest coverage in `apps/staff/src/tests/StaffApp.test.tsx`.
+
+## Tool Verification Outputs (Phase 4)
+
+### 1. Backend Ruff
+Command:
+```powershell
+cd backend && python -m ruff check app tests/test_admin_settings_phase4_backup.py --statistics
+```
+Output:
+```text
+RUFF_EXIT=0
+```
+
+### 2. Backend Mypy Strict
+Command:
+```powershell
+cd backend && python -m mypy --strict --explicit-package-bases --follow-imports=silent app/services/infrastructure/admin_settings_backup.py app/api/v1/endpoints/admin_settings.py
+```
+Output:
+```text
+Success: no issues found in 2 source files
+MYPY_EXIT=0
+```
+
+### 3. Backend Pytest & Restore Test Result
+Targeted Phase 4 (`tests/test_admin_settings_phase4_backup.py`):
+```text
+tests/test_admin_settings_phase4_backup.py::test_backup_rbac_stepup_target_allowlist_and_unencrypted_refused PASSED [ 50%]
+tests/test_admin_settings_phase4_backup.py::test_encrypted_backup_runs_real_temp_restore_and_marks_failed_when_restore_fails PASSED [100%]
+
+============================== 2 passed, 1 warning in 1.88s ===================
+```
+
+Full suite run:
+```text
+SKIPPED [1] tests\test_rls_postgres_integration.py:25: Skipped on SQLite / non-PostgreSQL: live PostgreSQL 16 + non-superuser role required (POSTGRES_TEST_URL unset or non-PostgreSQL)
+108 passed, 1 skipped, 1 warning in 8.10s
+```
+
+Live UI restore verification on `http://localhost:3001`:
+- Executed encrypted backup against `local_primary` -> `status: COMPLETED`, `restore_status: SUCCESS`, `18 tables / 179 rows` restored and verified in temporary SQLite DB (`sha256: b31317a4b749...`).
+
+### 4. Frontend Typecheck, Tests & Build
+Command:
+```powershell
+npm run typecheck && npm test && npm run build
+```
+Output:
+```text
+TYPECHECK_EXIT=0
+Customer App Vitest: Test Files 1 passed (1), Tests 3 passed (3)
+Staff App Vitest:    Test Files 1 passed (1), Tests 9 passed (9)
+TEST_EXIT=0
+Customer App build:  dist/assets/index-D-tpkz8w.js  165.71 kB (built in 1.22s)
+Staff App build:     dist/assets/index-COkxxqjd.js  213.89 kB (built in 1.26s)
+BUILD_EXIT=0
+```
+
+## Screenshots (Phase 4)
+- English (Backup & Restore Section): `docs/conversion/screens/settings-phase4-backup-en.png`
+- Arabic RTL (Backup & Restore Section): `docs/conversion/screens/settings-phase4-backup-ar.png`
+
 ## Open Decisions for Owner
 1. **Backup targets**: Confirm configured named storage locations / mount paths and S3 bucket policy before Phase 4/5 execution.
 2. **Retention**: Confirm default retention period (currently 90 days per `docs/decisions.md`, configurable in admin settings) across backups, logs, and chat metadata.

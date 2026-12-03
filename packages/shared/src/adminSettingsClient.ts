@@ -1,5 +1,6 @@
 import { apiRequest, getAccessToken } from './apiClient';
 import {
+  AdminBackupItem,
   AdminReportPreviewResponse,
   AdminReportRecordItem,
   AdminReportType,
@@ -9,6 +10,7 @@ import {
   AdminSettingsUserItem,
   AdminSettingValue,
   AdminUserChangeItem,
+  BackupTargetInfo,
   PaginatedResult,
 } from './types';
 
@@ -203,4 +205,31 @@ export async function downloadAdminReportFile(
   const match = /filename="([^"]+)"/.exec(cd);
   const filename = match ? match[1] : `masked-${reportType}.${format}`;
   return { blob: await res.blob(), filename };
+}
+
+export async function fetchBackupTargets(): Promise<BackupTargetInfo[]> {
+  const res = await apiRequest<BackupTargetInfo[]>('/api/v1/admin/settings/backup/targets');
+  return Array.isArray(res) ? res : [];
+}
+
+export async function fetchBackupHistory(
+  page = 1,
+  pageSize = 20
+): Promise<PaginatedResult<AdminBackupItem>> {
+  const res = await apiRequest<PaginatedResult<AdminBackupItem> | AdminBackupItem[]>(
+    `/api/v1/admin/settings/backup/history?page=${page}&page_size=${pageSize}`
+  );
+  return normalizeUserPage(res, page, pageSize);
+}
+
+export async function runEncryptedBackup(
+  targetName: string,
+  notes: string | undefined,
+  stepupToken: string
+): Promise<AdminBackupItem> {
+  return apiRequest<AdminBackupItem>('/api/v1/admin/settings/backup/run', {
+    method: 'POST',
+    headers: { 'X-Logs-Stepup-Token': stepupToken },
+    body: JSON.stringify({ target_name: targetName, encrypt: true, notes: notes || undefined }),
+  });
 }

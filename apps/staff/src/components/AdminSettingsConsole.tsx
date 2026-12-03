@@ -12,6 +12,7 @@ import {
   stepUpLogsSession,
   translations,
 } from '@shared/index';
+import { AdminSettingsBackupSection } from './AdminSettingsBackupSection';
 import { AdminSettingsReportsSection } from './AdminSettingsReportsSection';
 import { AdminSettingsUsersSection } from './AdminSettingsUsersSection';
 
@@ -290,6 +291,15 @@ export const AdminSettingsConsole: React.FC<AdminSettingsConsoleProps> = ({ lang
 
         {activeSection === 'reports' && (
           <AdminSettingsReportsSection
+            lang={lang}
+            stepupToken={stepupToken}
+            onError={setErrorMessage}
+            onStatus={setStatusMessage}
+          />
+        )}
+
+        {activeSection === 'backup' && (
+          <AdminSettingsBackupSection
             lang={lang}
             stepupToken={stepupToken}
             onError={setErrorMessage}

@@ -691,4 +691,113 @@ describe('Staff Operations App', () => {
     expect(document.documentElement.dir).toBe('rtl');
     expect(screen.getByText('التقارير المقنّعة من الخادم (CSV / PDF)')).toBeInTheDocument();
   });
+
+  it('renders Phase 4 Backup and Restore section with configured targets, restore status, and Arabic RTL', async () => {
+    const calledUrls: string[] = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockImplementation((url: string, init?: RequestInit) => {
+        calledUrls.push(url);
+        if (url.endsWith('/api/v1/auth/login')) {
+          return Promise.resolve({
+            ok: true,
+            json: async () => ({ success: true, data: { access_token: 'tok-adm', role: 'admin' } }),
+          });
+        }
+        if (url.endsWith('/api/v1/admin/settings')) {
+          return Promise.resolve({
+            ok: true,
+            json: async () => ({
+              success: true,
+              data: {
+                sections: ['users', 'database', 'deployment', 'backup', 'logs', 'chat_history', 'reports'],
+                deployment_mode: 'native',
+                cloud_notice: null,
+                items: [],
+              },
+            }),
+          });
+        }
+        if (url.endsWith('/api/v1/admin/settings/backup/targets')) {
+          return Promise.resolve({
+            ok: true,
+            json: async () => ({
+              success: true,
+              data: [{ name: 'local_primary', description: 'Configured target', encryption_required: true }],
+            }),
+          });
+        }
+        if (url.endsWith('/api/v1/admin/settings/backup/run') && init?.method === 'POST') {
+          return Promise.resolve({
+            ok: true,
+            json: async () => ({
+              success: true,
+              data: {
+                id: 'bkp-1',
+                target_name: 'local_primary',
+                status: 'COMPLETED',
+                restore_status: 'SUCCESS',
+                is_encrypted: true,
+                encryption_algorithm: 'FERNET-AES128-CBC-HMAC',
+                size_bytes: 2048,
+                sha256_checksum: 'abcdef1234567890',
+                tables_validated: 18,
+                records_validated: 42,
+                checksum_verified: true,
+                created_at: '2026-12-03T08:45:00Z',
+              },
+            }),
+          });
+        }
+        if (url.includes('/api/v1/admin/settings/backup/history')) {
+          return Promise.resolve({
+            ok: true,
+            json: async () => ({
+              success: true,
+              data: { items: [], total: 0, page: 1, page_size: 15 },
+            }),
+          });
+        }
+        if (url.endsWith('/api/v1/admin/logs/step-up')) {
+          return Promise.resolve({
+            ok: true,
+            json: async () => ({
+              success: true,
+              data: { stepup_token: 'stepup-bkp-tok', idle_timeout_minutes: 5, expires_in_seconds: 300 },
+            }),
+          });
+        }
+        return Promise.resolve({
+          ok: true,
+          json: async () => ({ success: true, data: [] }),
+        });
+      })
+    );
+
+    render(<App />);
+    fireEvent.change(screen.getByLabelText(/Email/i), { target: { value: 'admin@example.com' } });
+    fireEvent.change(screen.getByLabelText(/Password/i), { target: { value: 'password123' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Sign In' }));
+
+    await waitFor(() => expect(screen.getByLabelText('admin-settings-console')).toBeInTheDocument());
+
+    fireEvent.change(screen.getByLabelText(/Settings Step-Up Code/i), { target: { value: '654321' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Unlock Settings Changes' }));
+    await waitFor(() =>
+      expect(screen.getByText('Step-up session active for configuration changes.')).toBeInTheDocument()
+    );
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Backup' }));
+    await waitFor(() => expect(screen.getByLabelText('admin-settings-backup-section')).toBeInTheDocument());
+
+    fireEvent.click(screen.getByRole('button', { name: 'Run Encrypted Backup & Restore Test' }));
+    await waitFor(() =>
+      expect(calledUrls.some((u) => u.endsWith('/api/v1/admin/settings/backup/run'))).toBe(true)
+    );
+    expect(screen.getByRole('status')).toHaveTextContent('COMPLETED (restore: SUCCESS)');
+
+    fireEvent.click(screen.getByRole('button', { name: 'العربية' }));
+    expect(document.documentElement.dir).toBe('rtl');
+    expect(screen.getByText('النسخ الاحتياطي المشفر واختبار الاستعادة المؤقت')).toBeInTheDocument();
+  });
 });

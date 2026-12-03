@@ -17,6 +17,11 @@ from app.services.infrastructure.admin_settings import (
     AdminSettingsService,
     SettingValue,
 )
+from app.services.infrastructure.admin_settings_backup import (
+    AdminBackupItem,
+    AdminSettingsBackupService,
+    BackupTargetInfo,
+)
 from app.services.infrastructure.admin_settings_reports import (
     AdminReportPreviewResponse,
     AdminReportRecordItem,
@@ -52,6 +57,12 @@ class ProposeUserChangeRequest(BaseModel):
 class GenerateReportRequest(BaseModel):
     report_type: str
     filters: dict[str, str] | None = None
+
+
+class RunBackupRequest(BaseModel):
+    target_name: str
+    encrypt: bool = True
+    notes: str | None = None
 
 
 @router.get("", response_model=APIResponse[AdminSettingsOverview])
@@ -476,3 +487,72 @@ async def export_masked_report_file(
     if "X-Logs-Stepup-Token" in response.headers:
         headers["X-Logs-Stepup-Token"] = response.headers["X-Logs-Stepup-Token"]
     return Response(content=rendered.content, media_type=rendered.media_type, headers=headers)
+
+
+@router.get("/backup/targets", response_model=APIResponse[list[BackupTargetInfo]])
+async def list_configured_backup_targets(
+    request: Request,
+    _surface: Annotated[AuthenticatedUser, Depends(require_surface("staff"))],
+    current_user: Annotated[AuthenticatedUser, Depends(require_roles("admin"))],
+) -> APIResponse[list[BackupTargetInfo]]:
+    return APIResponse.ok(
+        data=AdminSettingsBackupService.list_targets(),
+        request_id=getattr(request.state, "request_id", None),
+        tenant_id=current_user.tenant_id,
+    )
+
+
+@router.get("/backup/history", response_model=APIResponse[PaginatedResult[AdminBackupItem]])
+async def list_backup_history(
+    request: Request,
+    _surface: Annotated[AuthenticatedUser, Depends(require_surface("staff"))],
+    current_user: Annotated[AuthenticatedUser, Depends(require_roles("admin"))],
+    db: Annotated[AsyncSession, Depends(get_db)],
+    page: Annotated[int, Query(ge=1)] = 1,
+    page_size: Annotated[int, Query(ge=1, le=100)] = 20,
+) -> APIResponse[PaginatedResult[AdminBackupItem]]:
+    result = await AdminSettingsBackupService.list_backups(
+        db,
+        current_user,
+        page=page,
+        page_size=page_size,
+    )
+    return APIResponse.ok(
+        data=result,
+        request_id=getattr(request.state, "request_id", None),
+        tenant_id=current_user.tenant_id,
+    )
+
+
+@router.post("/backup/run", response_model=APIResponse[AdminBackupItem])
+async def run_encrypted_backup_and_restore_test(
+    payload: RunBackupRequest,
+    request: Request,
+    response: Response,
+    _surface: Annotated[AuthenticatedUser, Depends(require_surface("staff"))],
+    current_user: Annotated[AuthenticatedUser, Depends(require_roles("admin"))],
+    db: Annotated[AsyncSession, Depends(get_db)],
+    x_logs_stepup_token: Annotated[str | None, Header(alias="X-Logs-Stepup-Token")] = None,
+    x_mfa_code: Annotated[str | None, Header(alias="X-MFA-Code")] = None,
+) -> APIResponse[AdminBackupItem]:
+    await enforce_logs_stepup(
+        current_user,
+        db,
+        response,
+        x_logs_stepup_token,
+        x_mfa_code,
+        action="admin_backup_run",
+        target_resource=f"admin:settings:backup:{payload.target_name}",
+    )
+    item = await AdminSettingsBackupService.run_backup_with_restore_test(
+        db,
+        current_user,
+        target_name=payload.target_name,
+        encrypt=payload.encrypt,
+        notes=payload.notes,
+    )
+    return APIResponse.ok(
+        data=item,
+        request_id=getattr(request.state, "request_id", None),
+        tenant_id=current_user.tenant_id,
+    )

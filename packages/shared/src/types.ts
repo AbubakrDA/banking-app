@@ -296,3 +296,28 @@ export interface AdminReportPreviewResponse {
   columns: string[];
   rows: Array<Record<string, unknown>>;
 }
+
+export interface BackupTargetInfo {
+  name: string;
+  description: string;
+  encryption_required: boolean;
+}
+
+export interface AdminBackupItem {
+  id: string;
+  target_name: string;
+  status: string;
+  restore_status: string;
+  is_encrypted: boolean;
+  encryption_algorithm: string;
+  size_bytes: number;
+  sha256_checksum: string;
+  tables_validated: number;
+  records_validated: number;
+  checksum_verified: boolean;
+  drill_notes?: string | null;
+  created_by_user_id?: string | null;
+  expires_at?: string | null;
+  completed_at?: string | null;
+  created_at: string;
+}

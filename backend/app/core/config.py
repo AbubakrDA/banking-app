@@ -75,6 +75,12 @@ class Settings(BaseSettings):
     LOGS_STEPUP_IDLE_TIMEOUT_MINUTES: int = Field(default=5, ge=1)
     LOG_RETENTION_DAYS: int = Field(default=90, ge=1)
     LOG_ENCRYPTION_KEY: str | None = Field(default=None)
+    BACKUP_TARGETS: dict[str, str] = Field(
+        default_factory=lambda: {
+            "local_primary": "storage_data/backups/primary",
+            "local_archive": "storage_data/backups/archive",
+        }
+    )
 
     # Bank-Selectable Integrations (all off by default)
     ENABLE_MOBILE_MONEY_INTEGRATION: bool = Field(default=False)
