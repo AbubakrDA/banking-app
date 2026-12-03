@@ -130,3 +130,70 @@ export interface ApiEnvelope<T> {
     message: string;
   } | null;
 }
+
+export interface PaginatedResult<T> {
+  items: T[];
+  total: number;
+  page: number;
+  page_size: number;
+}
+
+export interface AuditChainVerifyData {
+  valid: boolean;
+  checked_count: number;
+  broken_at_id?: string | null;
+}
+
+export interface AdminAuditLogItem {
+  id: string;
+  tenant_id: string;
+  actor_id: string;
+  actor_role: string;
+  event_type: string;
+  target_resource: string;
+  status: string;
+  details?: Record<string, unknown> | null;
+  prev_hash?: string | null;
+  event_hash: string;
+  chain_seq: number;
+  created_at: string;
+}
+
+export interface TransferTrackingItem {
+  id: string;
+  from_account_masked: string;
+  to_account_masked: string;
+  amount_minor: number;
+  currency: string;
+  status: string;
+  blocking_check?: string | null;
+  risk_score: number;
+  is_cross_border: boolean;
+  reference_redacted?: string | null;
+  created_at: string;
+}
+
+export interface AgentActivityItem {
+  id: string;
+  step_name: string;
+  caller_agent: string;
+  tool_name: string;
+  actor_id: string;
+  requested_by_role?: string | null;
+  risk_level: string;
+  status: string;
+  duration_ms: number;
+  error_summary?: string | null;
+  created_at: string;
+}
+
+export interface LimitChangeItem {
+  id: string;
+  actor_id: string;
+  actor_role: string;
+  event_type: string;
+  target_resource: string;
+  status: string;
+  details?: Record<string, unknown> | null;
+  created_at: string;
+}

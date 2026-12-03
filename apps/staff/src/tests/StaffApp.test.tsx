@@ -99,4 +99,225 @@ describe('Staff Operations App', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Search Customers' }));
     expect(screen.getByRole('alert')).toHaveTextContent('Written access reason is required.');
   });
+
+  it('never calls GET /api/v1/audit and renders all four redacted admin tabs plus broken-chain alert and Arabic RTL', async () => {
+    const calledUrls: string[] = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockImplementation((url: string) => {
+        calledUrls.push(url);
+        if (url.endsWith('/api/v1/auth/login')) {
+          return Promise.resolve({
+            ok: true,
+            json: async () => ({ success: true, data: { access_token: 'tok-adm', role: 'admin' } }),
+          });
+        }
+        if (url.endsWith('/api/v1/audit/verify')) {
+          return Promise.resolve({
+            ok: true,
+            json: async () => ({
+              success: true,
+              data: { valid: false, checked_count: 14, broken_at_id: 'aud-broken-7' },
+            }),
+          });
+        }
+        if (url.includes('/api/v1/admin/logs')) {
+          return Promise.resolve({
+            ok: true,
+            json: async () => ({
+              success: true,
+              data: {
+                items: [
+                  {
+                    id: 'log-1',
+                    tenant_id: 'tenant_enterprise_01',
+                    actor_id: 'admin_1',
+                    actor_role: 'admin',
+                    event_type: 'TRANSFER_BLOCKED',
+                    target_resource: 'account:[PII_ACCT_1]',
+                    status: 'DENIED',
+                    details: { masked: '****1042' },
+                    prev_hash: '0000',
+                    event_hash: 'abcd1234',
+                    chain_seq: 1,
+                    created_at: '2026-12-03T04:00:00Z',
+                  },
+                ],
+                total: 1,
+                page: 1,
+                page_size: 10,
+              },
+            }),
+          });
+        }
+        if (url.includes('/api/v1/admin/transfers/tracking')) {
+          return Promise.resolve({
+            ok: true,
+            json: async () => ({
+              success: true,
+              data: {
+                items: [
+                  {
+                    id: 'xfer-1',
+                    from_account_masked: '****1042',
+                    to_account_masked: '****2088',
+                    amount_minor: 50000,
+                    currency: 'EUR',
+                    status: 'checks_failed',
+                    blocking_check: 'daily_limit_exceeded',
+                    risk_score: 70,
+                    is_cross_border: false,
+                    reference_redacted: 'Invoice [PII_ACCT_1]',
+                    created_at: '2026-12-03T04:01:00Z',
+                  },
+                ],
+                total: 1,
+                page: 1,
+                page_size: 10,
+              },
+            }),
+          });
+        }
+        if (url.includes('/api/v1/admin/agent-activity')) {
+          return Promise.resolve({
+            ok: true,
+            json: async () => ({
+              success: true,
+              data: {
+                items: [
+                  {
+                    id: 'act-1',
+                    step_name: 'tool_call',
+                    caller_agent: 'accounts_agent',
+                    tool_name: 'get_balances',
+                    actor_id: 'cust_1',
+                    requested_by_role: 'customer',
+                    risk_level: 'LOW',
+                    status: 'success',
+                    duration_ms: 14.2,
+                    error_summary: null,
+                    created_at: '2026-12-03T04:02:00Z',
+                  },
+                ],
+                total: 1,
+                page: 1,
+                page_size: 10,
+              },
+            }),
+          });
+        }
+        if (url.includes('/api/v1/admin/limit-changes')) {
+          return Promise.resolve({
+            ok: true,
+            json: async () => ({
+              success: true,
+              data: {
+                items: [
+                  {
+                    id: 'lim-1',
+                    actor_id: 'admin_1',
+                    actor_role: 'admin',
+                    event_type: 'LIMIT_REQUEST',
+                    target_resource: 'limit:tenant',
+                    status: 'SUCCESS',
+                    details: { amount_minor: 250000, currency: 'USD' },
+                    created_at: '2026-12-03T04:03:00Z',
+                  },
+                ],
+                total: 1,
+                page: 1,
+                page_size: 10,
+              },
+            }),
+          });
+        }
+        return Promise.resolve({
+          ok: true,
+          json: async () => ({ success: true, data: [] }),
+        });
+      })
+    );
+
+    render(<App />);
+    fireEvent.change(screen.getByLabelText(/Email/i), { target: { value: 'admin@bank.local' } });
+    fireEvent.change(screen.getByLabelText(/Password/i), { target: { value: 'password123' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Sign In' }));
+
+    await waitFor(() => expect(screen.getByText('Showing masked data')).toBeInTheDocument());
+    expect(screen.getByLabelText('audit-chain-status-banner')).toHaveTextContent('Audit hash chain: Broken');
+    expect(screen.getByLabelText('audit-chain-status-banner')).toHaveTextContent('Checked entries: 14');
+    expect(screen.getByLabelText('audit-chain-status-banner')).toHaveTextContent('Broken at ID: aud-broken-7');
+    expect(screen.getByLabelText('audit-chain-status-banner')).toHaveTextContent('Last verified:');
+
+    await waitFor(() => expect(screen.getByText('TRANSFER_BLOCKED')).toBeInTheDocument());
+    fireEvent.click(screen.getByRole('button', { name: 'Show details' }));
+    expect(screen.getByText(/abcd1234/)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Transfers' }));
+    await waitFor(() => expect(screen.getByText('daily_limit_exceeded')).toBeInTheDocument());
+    expect(screen.getByText(/50000 EUR/)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Agent activity' }));
+    await waitFor(() => expect(screen.getByText('get_balances')).toBeInTheDocument());
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Limit changes' }));
+    await waitFor(() => expect(screen.getByText('LIMIT_REQUEST')).toBeInTheDocument());
+
+    // Switch to Arabic RTL and verify translated header & masked-data badge
+    fireEvent.click(screen.getByRole('button', { name: 'العربية' }));
+    expect(document.documentElement.dir).toBe('rtl');
+    expect(screen.getByText('عرض البيانات المقنّعة')).toBeInTheDocument();
+    expect(screen.getByText('السجلات والتتبع')).toBeInTheDocument();
+
+    // Critical check: never call GET /api/v1/audit (only /api/v1/audit/verify is permitted)
+    const forbiddenAuditCalls = calledUrls.filter(
+      (u) => /\/api\/v1\/audit(\?|$)/.test(u)
+    );
+    expect(forbiddenAuditCalls).toEqual([]);
+  });
+
+  it('restricts risk officer to Audit log and Transfers tabs only', async () => {
+    const calledUrls: string[] = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockImplementation((url: string) => {
+        calledUrls.push(url);
+        if (url.endsWith('/api/v1/auth/login')) {
+          return Promise.resolve({
+            ok: true,
+            json: async () => ({ success: true, data: { access_token: 'tok-risk', role: 'risk_officer' } }),
+          });
+        }
+        if (url.endsWith('/api/v1/audit/verify')) {
+          return Promise.resolve({
+            ok: true,
+            json: async () => ({ success: true, data: { valid: true, checked_count: 5, broken_at_id: null } }),
+          });
+        }
+        if (url.includes('/api/v1/admin/')) {
+          return Promise.resolve({
+            ok: true,
+            json: async () => ({ success: true, data: { items: [], total: 0, page: 1, page_size: 10 } }),
+          });
+        }
+        return Promise.resolve({
+          ok: true,
+          json: async () => ({ success: true, data: [] }),
+        });
+      })
+    );
+
+    render(<App />);
+    fireEvent.change(screen.getByLabelText(/Email/i), { target: { value: 'risk@bank.local' } });
+    fireEvent.change(screen.getByLabelText(/Password/i), { target: { value: 'password123' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Sign In' }));
+
+    await waitFor(() => expect(screen.getByRole('tab', { name: 'Audit log' })).toBeInTheDocument());
+    expect(screen.getByRole('tab', { name: 'Transfers' })).toBeInTheDocument();
+    expect(screen.queryByRole('tab', { name: 'Agent activity' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('tab', { name: 'Limit changes' })).not.toBeInTheDocument();
+    expect(calledUrls.some((u) => u.includes('/api/v1/admin/agent-activity'))).toBe(false);
+    expect(calledUrls.some((u) => u.includes('/api/v1/admin/limit-changes'))).toBe(false);
+    expect(calledUrls.some((u) => /\/api\/v1\/audit(\?|$)/.test(u))).toBe(false);
+  });
 });

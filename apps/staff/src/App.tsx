@@ -2,7 +2,6 @@ import React, { useEffect, useState } from 'react';
 import {
   apiRequest,
   applyDocumentDirection,
-  AuditEntry,
   BankTransfer,
   CustomerMasked,
   DeploymentMode,
@@ -15,6 +14,7 @@ import {
   translations,
   UserRole,
 } from '@shared/index';
+import { LogsAndTrackingPanel } from './components/LogsAndTrackingPanel';
 
 const STAFF_IDLE_TIMEOUT_MS = 10 * 60 * 1000;
 
@@ -34,8 +34,6 @@ export const App: React.FC = () => {
 
   const [alerts, setAlerts] = useState<RiskAlert[]>([]);
   const [approvals, setApprovals] = useState<BankTransfer[]>([]);
-  const [auditLogs, setAuditLogs] = useState<AuditEntry[]>([]);
-  const [chainValid, setChainValid] = useState<string | null>(null);
   const [policies, setPolicies] = useState<PolicyDocument[]>([]);
   const [deploymentMode, setDeploymentMode] = useState<DeploymentMode>('native');
   const [cloudNotice, setCloudNotice] = useState<string | null>(null);
@@ -77,14 +75,12 @@ export const App: React.FC = () => {
       setPolicies(pols);
 
       if (staffRole === 'risk_officer' || staffRole === 'admin') {
-        const [riskList, appList, audList] = await Promise.all([
+        const [riskList, appList] = await Promise.all([
           apiRequest<RiskAlert[]>('/api/v1/risk/alerts'),
           apiRequest<BankTransfer[]>('/api/v1/approvals'),
-          apiRequest<AuditEntry[]>('/api/v1/audit'),
         ]);
-        setAlerts(riskList);
-        setApprovals(appList);
-        setAuditLogs(audList);
+        setAlerts(Array.isArray(riskList) ? riskList : []);
+        setApprovals(Array.isArray(appList) ? appList : []);
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load staff workspace');
@@ -145,15 +141,6 @@ export const App: React.FC = () => {
     }
   };
 
-  const handleVerifyAudit = async () => {
-    try {
-      const res = await apiRequest<{ valid: boolean; checked_count: number }>('/api/v1/audit/verify');
-      setChainValid(res.valid ? `Valid (${res.checked_count} entries)` : 'Tamper detected');
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Audit verification failed');
-    }
-  };
-
   const handleSaveDeploymentMode = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
@@ -176,7 +163,6 @@ export const App: React.FC = () => {
     setCustomers([]);
     setAlerts([]);
     setApprovals([]);
-    setAuditLogs([]);
   };
 
   return (
@@ -346,20 +332,7 @@ export const App: React.FC = () => {
                 )}
               </section>
 
-              <section aria-label="audit-section">
-                <h2>{t.auditLog}</h2>
-                <button type="button" onClick={handleVerifyAudit}>
-                  {t.verifyChain}
-                </button>
-                {chainValid && <p>{chainValid}</p>}
-                <ul>
-                  {auditLogs.slice(0, 10).map((log) => (
-                    <li key={log.id}>
-                      {log.event_type} ({log.status}) — {log.target_resource}
-                    </li>
-                  ))}
-                </ul>
-              </section>
+              <LogsAndTrackingPanel lang={lang} role={role} />
             </>
           )}
         </main>
