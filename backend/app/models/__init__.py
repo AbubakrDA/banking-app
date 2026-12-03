@@ -1,4 +1,5 @@
 from app.core.database import Base
+from app.models.admin_settings import AdminSetting, AdminSettingChange
 from app.models.analytics import AIInsight, ExecutiveReport, OrganizationalMemoryEntry
 from app.models.backup import BackupRecord, BackupRetentionPolicy, RestoreDrill
 from app.models.banking import (
@@ -23,6 +24,8 @@ from app.models.user import User
 
 __all__ = [
     "AIInsight",
+    "AdminSetting",
+    "AdminSettingChange",
     "AuditLog",
     "BackupRecord",
     "BackupRetentionPolicy",

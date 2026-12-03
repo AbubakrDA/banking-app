@@ -197,3 +197,54 @@ export interface LimitChangeItem {
   details?: Record<string, unknown> | null;
   created_at: string;
 }
+
+export type AdminSettingsSectionId =
+  | 'users'
+  | 'database'
+  | 'deployment'
+  | 'backup'
+  | 'logs'
+  | 'chat_history'
+  | 'reports';
+
+export type AdminSettingValue = boolean | number | string;
+
+export interface AdminSettingItem {
+  section: AdminSettingsSectionId;
+  setting_key: string;
+  value: AdminSettingValue;
+  default_value: AdminSettingValue;
+  value_type: 'int' | 'bool' | 'enum';
+  allowed_values?: string[] | null;
+  min_value?: number | null;
+  max_value?: number | null;
+  description_en: string;
+  description_ar: string;
+  is_default: boolean;
+  updated_by_user_id?: string | null;
+  approved_by_user_id?: string | null;
+  updated_at?: string | null;
+}
+
+export interface AdminSettingChangeItem {
+  id: string;
+  section: AdminSettingsSectionId;
+  setting_key: string;
+  old_value: AdminSettingValue;
+  new_value: AdminSettingValue;
+  status: 'pending_approval' | 'approved' | 'rejected' | string;
+  reason?: string | null;
+  requested_by_user_id: string;
+  requested_by_role: string;
+  approved_by_user_id?: string | null;
+  decision_reason?: string | null;
+  decided_at?: string | null;
+  created_at: string;
+}
+
+export interface AdminSettingsOverview {
+  sections: AdminSettingsSectionId[];
+  items: AdminSettingItem[];
+  deployment_mode: string;
+  cloud_notice?: string | null;
+}

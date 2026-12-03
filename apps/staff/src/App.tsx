@@ -15,6 +15,7 @@ import {
   UserRole,
 } from '@shared/index';
 import { LogsAndTrackingPanel } from './components/LogsAndTrackingPanel';
+import { AdminSettingsConsole } from './components/AdminSettingsConsole';
 
 const STAFF_IDLE_TIMEOUT_MS = 10 * 60 * 1000;
 
@@ -333,6 +334,7 @@ export const App: React.FC = () => {
               </section>
 
               <LogsAndTrackingPanel lang={lang} role={role} />
+              {role === 'admin' && <AdminSettingsConsole lang={lang} />}
             </>
           )}
         </main>

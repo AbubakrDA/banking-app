@@ -3,6 +3,7 @@ from fastapi import APIRouter
 from app.api.v1.endpoints import (
     accounts,
     admin,
+    admin_settings,
     approvals,
     audit,
     auth,
@@ -33,5 +34,6 @@ api_router.include_router(approvals.router, prefix="/approvals", tags=["Human Ap
 api_router.include_router(policies.router, prefix="/policies", tags=["Bank Policies & RAG"])
 api_router.include_router(audit.router, prefix="/audit", tags=["Audit Log"])
 api_router.include_router(admin.router, prefix="/admin", tags=["Banking Admin"])
+api_router.include_router(admin_settings.router, prefix="/admin/settings", tags=["Admin Settings Console"])
 api_router.include_router(integrations.router, prefix="/integrations", tags=["Bank-Selectable Integrations"])
 api_router.include_router(chat.router, prefix="/chat", tags=["Bilingual Banking Chat"])

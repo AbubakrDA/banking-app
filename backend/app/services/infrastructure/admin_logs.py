@@ -10,12 +10,14 @@ import uuid
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
+from fastapi import HTTPException, Response, status
 from pydantic import BaseModel
 from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.auth import AuthenticatedUser
 from app.core.config import settings
+from app.core.mfa import get_mfa_provider
 from app.models.banking import BankAccount, BankTransfer, RiskAlert
 from app.models.customer import Customer
 from app.models.enterprise import AuditLog
@@ -167,6 +169,45 @@ def verify_logs_stepup_token(
         and payload.get("role") == "admin"
         and isinstance(payload.get("exp"), int)
         and current < payload["exp"]
+    )
+
+
+async def enforce_logs_stepup(
+    current_user: AuthenticatedUser,
+    db: AsyncSession,
+    response: Response,
+    x_logs_stepup_token: str | None,
+    x_mfa_code: str | None,
+    *,
+    action: str = "admin_logs_access",
+    target_resource: str = "admin:logs:step-up",
+) -> None:
+    """Validate and slide-refresh the shared admin MFA step-up token."""
+    if x_logs_stepup_token and verify_logs_stepup_token(x_logs_stepup_token, current_user):
+        response.headers["X-Logs-Stepup-Token"] = issue_logs_stepup_token(current_user)
+        return
+    if x_mfa_code:
+        mfa_ok = await get_mfa_provider(settings).verify(
+            user_id=current_user.user_id,
+            action=action,
+            code=x_mfa_code,
+        )
+        if mfa_ok:
+            response.headers["X-Logs-Stepup-Token"] = issue_logs_stepup_token(current_user)
+            return
+
+    await BankingService.record_audit(
+        db,
+        current_user,
+        event_type="ADMIN_LOGS_STEPUP_REQUIRED",
+        target_resource=target_resource,
+        status="DENIED",
+        details={"reason": "stepup_missing_or_expired", "action": action},
+    )
+    await db.commit()
+    raise HTTPException(
+        status_code=status.HTTP_403_FORBIDDEN,
+        detail="MFA step-up verification required or logs session expired",
     )
 
 

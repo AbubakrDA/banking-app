@@ -33,8 +33,8 @@ from app.services.infrastructure.admin_logs import (
     LogsStepUpResponse,
     PaginatedResult,
     TransferTrackingItem,
+    enforce_logs_stepup,
     issue_logs_stepup_token,
-    verify_logs_stepup_token,
 )
 
 router = APIRouter()
@@ -94,32 +94,7 @@ async def _enforce_logs_stepup(
     x_logs_stepup_token: str | None,
     x_mfa_code: str | None,
 ) -> None:
-    if x_logs_stepup_token and verify_logs_stepup_token(x_logs_stepup_token, current_user):
-        response.headers["X-Logs-Stepup-Token"] = issue_logs_stepup_token(current_user)
-        return
-    if x_mfa_code:
-        mfa_ok = await get_mfa_provider(settings).verify(
-            user_id=current_user.user_id,
-            action="admin_logs_access",
-            code=x_mfa_code,
-        )
-        if mfa_ok:
-            response.headers["X-Logs-Stepup-Token"] = issue_logs_stepup_token(current_user)
-            return
-
-    await BankingService.record_audit(
-        db,
-        current_user,
-        event_type="ADMIN_LOGS_STEPUP_REQUIRED",
-        target_resource="admin:logs:step-up",
-        status="DENIED",
-        details={"reason": "stepup_missing_or_expired"},
-    )
-    await db.commit()
-    raise HTTPException(
-        status_code=status.HTTP_403_FORBIDDEN,
-        detail="MFA step-up verification required or logs session expired",
-    )
+    await enforce_logs_stepup(current_user, db, response, x_logs_stepup_token, x_mfa_code)
 
 
 @router.post("/logs/step-up", response_model=APIResponse[LogsStepUpResponse])

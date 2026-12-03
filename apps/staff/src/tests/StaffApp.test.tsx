@@ -333,5 +333,126 @@ describe('Staff Operations App', () => {
     expect(calledUrls.some((u) => u.includes('/api/v1/admin/agent-activity'))).toBe(false);
     expect(calledUrls.some((u) => u.includes('/api/v1/admin/limit-changes'))).toBe(false);
     expect(calledUrls.some((u) => /\/api\/v1\/audit(\?|$)/.test(u))).toBe(false);
+    expect(screen.queryByLabelText('admin-settings-console')).not.toBeInTheDocument();
+  });
+
+  it('renders admin settings console with 7 sections, step-up unlock, maker-checker proposal, and Arabic RTL', async () => {
+    const calledUrls: string[] = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockImplementation((url: string, init?: RequestInit) => {
+        calledUrls.push(url);
+        if (url.endsWith('/api/v1/auth/login')) {
+          return Promise.resolve({
+            ok: true,
+            json: async () => ({ success: true, data: { access_token: 'tok-adm', role: 'admin' } }),
+          });
+        }
+        if (url.endsWith('/api/v1/admin/settings')) {
+          return Promise.resolve({
+            ok: true,
+            json: async () => ({
+              success: true,
+              data: {
+                sections: ['users', 'database', 'deployment', 'backup', 'logs', 'chat_history', 'reports'],
+                deployment_mode: 'native',
+                cloud_notice: null,
+                items: [
+                  {
+                    section: 'deployment',
+                    setting_key: 'deployment_mode',
+                    value: 'native',
+                    default_value: 'native',
+                    value_type: 'enum',
+                    allowed_values: ['cloud', 'docker', 'native'],
+                    description_en: 'Active deployment topology',
+                    description_ar: 'وضع التشغيل النشط',
+                    is_default: true,
+                  },
+                ],
+              },
+            }),
+          });
+        }
+        if (url.includes('/api/v1/admin/settings/changes') && init?.method === 'POST') {
+          return Promise.resolve({
+            ok: true,
+            json: async () => ({
+              success: true,
+              data: {
+                id: 'chg-1',
+                section: 'deployment',
+                setting_key: 'deployment_mode',
+                old_value: 'native',
+                new_value: 'cloud',
+                status: 'pending_approval',
+                requested_by_user_id: 'admin_user_01',
+                requested_by_role: 'admin',
+                created_at: '2026-12-03T07:00:00Z',
+              },
+            }),
+          });
+        }
+        if (url.includes('/api/v1/admin/settings/changes')) {
+          return Promise.resolve({
+            ok: true,
+            json: async () => ({
+              success: true,
+              data: { items: [], total: 0, page: 1, page_size: 20 },
+            }),
+          });
+        }
+        if (url.endsWith('/api/v1/admin/logs/step-up')) {
+          return Promise.resolve({
+            ok: true,
+            json: async () => ({
+              success: true,
+              data: { stepup_token: 'stepup-settings-tok', idle_timeout_minutes: 5, expires_in_seconds: 300 },
+            }),
+          });
+        }
+        if (url.endsWith('/api/v1/audit/verify')) {
+          return Promise.resolve({
+            ok: true,
+            json: async () => ({ success: true, data: { valid: true, checked_count: 1, broken_at_id: null } }),
+          });
+        }
+        return Promise.resolve({
+          ok: true,
+          json: async () => ({ success: true, data: [] }),
+        });
+      })
+    );
+
+    render(<App />);
+    fireEvent.change(screen.getByLabelText(/Email/i), { target: { value: 'admin@bank.local' } });
+    fireEvent.change(screen.getByLabelText(/Password/i), { target: { value: 'password123' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Sign In' }));
+
+    await waitFor(() => expect(screen.getByLabelText('admin-settings-console')).toBeInTheDocument());
+    for (const label of ['Users', 'Database', 'Deployment', 'Backup', 'Logs', 'Chat history', 'Reports']) {
+      expect(screen.getByRole('tab', { name: label })).toBeInTheDocument();
+    }
+
+    // Step-up unlock for settings changes
+    fireEvent.change(screen.getByLabelText(/Settings Step-Up Code/i), { target: { value: '654321' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Unlock Settings Changes' }));
+
+    await waitFor(() =>
+      expect(screen.getByText('Step-up session active for configuration changes.')).toBeInTheDocument()
+    );
+
+    fireEvent.change(screen.getByLabelText('deployment_mode-value'), { target: { value: 'cloud' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Propose change' }));
+
+    await waitFor(() =>
+      expect(calledUrls.some((u) => u.endsWith('/api/v1/admin/settings/changes'))).toBe(true)
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'العربية' }));
+    expect(document.documentElement.dir).toBe('rtl');
+    expect(screen.getByText('لوحة إعدادات المسؤول')).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: 'المستخدمون' })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: 'سجل المحادثات' })).toBeInTheDocument();
   });
 });
