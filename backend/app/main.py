@@ -9,6 +9,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app.api.v1.api import api_router
 from app.core.config import settings
+from app.core.log_crypto import validate_log_encryption_startup
 from app.core.logging import setup_logging
 from app.core.middleware import TenantAndLoggingMiddleware
 from app.schemas.envelope import APIResponse
@@ -23,6 +24,7 @@ from app.services.banking.service import (
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     setup_logging()
+    validate_log_encryption_startup()
     yield
 
 

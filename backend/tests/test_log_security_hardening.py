@@ -265,3 +265,60 @@ async def test_log_retention_default_90_days_and_audited_purge(client: AsyncClie
     verify_res = await client.get("/api/v1/audit/verify", headers=admin_headers)
     assert verify_res.status_code == 200
     assert verify_res.json()["data"]["valid"] is True
+
+
+@pytest.mark.asyncio
+async def test_startup_refuses_production_without_log_key_and_warns_in_development(
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    from app.core import log_crypto
+    from app.main import lifespan
+    from scripts import check_env
+
+    monkeypatch.delenv("LOG_ENCRYPTION_KEY", raising=False)
+    monkeypatch.setattr(settings, "LOG_ENCRYPTION_KEY", None)
+    monkeypatch.setattr(log_crypto, "_PROCESS_EPHEMERAL_KEY", None)
+
+    # 1. Production with no LOG_ENCRYPTION_KEY fails to start
+    monkeypatch.setenv("APP_ENV", "production")
+    monkeypatch.setenv("ENVIRONMENT", "production")
+    monkeypatch.setenv("DATABASE_URL", "sqlite+aiosqlite:///./local.db")
+    monkeypatch.setenv("SECRET_KEY", "prod-test-secret-key-at-least-32-chars")
+    monkeypatch.setenv("ALLOW_DEV_STATIC_JWT_SECRET", "false")
+
+    from app.main import app
+
+    with pytest.raises(RuntimeError, match="LOG_ENCRYPTION_KEY must be set"):
+        async with lifespan(app):
+            pass
+
+    errors = check_env.validate_env()
+    assert any("LOG_ENCRYPTION_KEY must be set when APP_ENV=production" in e for e in errors)
+
+    # 2. Staging (non-development) with no LOG_ENCRYPTION_KEY also fails
+    monkeypatch.setenv("APP_ENV", "staging")
+    with pytest.raises(RuntimeError, match="LOG_ENCRYPTION_KEY must be set"):
+        log_crypto.get_log_encryption_key()
+
+    # 3. Development with no key starts and logs a warning
+    monkeypatch.setenv("APP_ENV", "development")
+    monkeypatch.setenv("ENVIRONMENT", "development")
+    monkeypatch.setattr(log_crypto, "_PROCESS_EPHEMERAL_KEY", None)
+    capsys.readouterr()
+
+    async with lifespan(app):
+        pass
+
+    captured_out = capsys.readouterr().out
+    assert "LOG_ENCRYPTION_KEY is not set in development" in captured_out
+    assert '"level": "WARNING"' in captured_out or "WARNING" in captured_out
+    assert check_env.validate_env() == []
+
+    # 4. Production WITH LOG_ENCRYPTION_KEY set succeeds
+    monkeypatch.setenv("APP_ENV", "production")
+    monkeypatch.setenv("ENVIRONMENT", "production")
+    monkeypatch.setenv("LOG_ENCRYPTION_KEY", Fernet.generate_key().decode())
+    assert check_env.validate_env() == []
+    async with lifespan(app):
+        pass

@@ -12,14 +12,20 @@ if os.path.exists(venv_site) and venv_site not in sys.path:
 
 # Set test database URL before any application modules are imported
 os.environ["DATABASE_URL"] = "sqlite+aiosqlite:///:memory:"
+if os.environ.get("ENVIRONMENT") == "test" and not os.environ.get("LOG_ENCRYPTION_KEY"):
+    from cryptography.fernet import Fernet
+
+    os.environ["LOG_ENCRYPTION_KEY"] = Fernet.generate_key().decode()
+
+from collections.abc import AsyncGenerator
 
 import pytest
-from typing import AsyncGenerator
-from httpx import AsyncClient, ASGITransport
-from sqlalchemy.ext.asyncio import create_async_engine, AsyncSession, async_sessionmaker
+from httpx import ASGITransport, AsyncClient
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 from sqlalchemy.pool import StaticPool
+
+from app.core.database import Base, get_db
 from app.main import app
-from app.core.database import get_db, Base
 
 # In-memory SQLite async engine for isolated test runs
 TEST_DATABASE_URL = "sqlite+aiosqlite:///:memory:"

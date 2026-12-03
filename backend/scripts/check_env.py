@@ -45,6 +45,11 @@ def validate_env() -> list[str]:
             errors.append(
                 f"ALLOW_DEV_STATIC_JWT_SECRET must be false when APP_ENV={app_env}."
             )
+        log_encryption_key = (os.environ.get("LOG_ENCRYPTION_KEY") or "").strip()
+        if not log_encryption_key:
+            errors.append(
+                f"LOG_ENCRYPTION_KEY must be set when APP_ENV={app_env}."
+            )
 
     return errors
 
