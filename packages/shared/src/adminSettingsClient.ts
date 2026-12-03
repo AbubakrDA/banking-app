@@ -1,5 +1,8 @@
-import { apiRequest } from './apiClient';
+import { apiRequest, getAccessToken } from './apiClient';
 import {
+  AdminReportPreviewResponse,
+  AdminReportRecordItem,
+  AdminReportType,
   AdminSettingChangeItem,
   AdminSettingsOverview,
   AdminSettingsSectionId,
@@ -133,4 +136,71 @@ export async function decideAdminUserChange(
     headers: { 'X-Logs-Stepup-Token': stepupToken },
     body: JSON.stringify({ reason: reason || undefined }),
   });
+}
+
+export async function fetchAdminReportsHistory(
+  reportType?: AdminReportType,
+  page = 1,
+  pageSize = 20
+): Promise<PaginatedResult<AdminReportRecordItem>> {
+  const params = new URLSearchParams();
+  if (reportType) params.set('report_type', reportType);
+  params.set('page', String(page));
+  params.set('page_size', String(pageSize));
+  const res = await apiRequest<PaginatedResult<AdminReportRecordItem> | AdminReportRecordItem[]>(
+    `/api/v1/admin/settings/reports/history?${params.toString()}`
+  );
+  return normalizeUserPage(res, page, pageSize);
+}
+
+export async function generateAdminReportPreview(
+  reportType: AdminReportType,
+  filters: Record<string, string>,
+  stepupToken: string
+): Promise<AdminReportPreviewResponse> {
+  return apiRequest<AdminReportPreviewResponse>('/api/v1/admin/settings/reports/generate', {
+    method: 'POST',
+    headers: { 'X-Logs-Stepup-Token': stepupToken },
+    body: JSON.stringify({ report_type: reportType, filters }),
+  });
+}
+
+export async function downloadAdminReportFile(
+  reportType: AdminReportType,
+  format: 'csv' | 'pdf',
+  filters: Record<string, string>,
+  stepupToken: string
+): Promise<{ blob: Blob; filename: string }> {
+  const baseUrl =
+    (typeof import.meta !== 'undefined' &&
+      (import.meta as unknown as { env?: Record<string, string> }).env?.VITE_API_BASE_URL) ||
+    'http://127.0.0.1:8000';
+  const params = new URLSearchParams();
+  params.set('report_type', reportType);
+  params.set('format', format);
+  for (const [k, v] of Object.entries(filters)) {
+    if (v && v.trim()) params.set(k, v.trim());
+  }
+  const headers = new Headers({ 'X-Logs-Stepup-Token': stepupToken });
+  const tok = getAccessToken();
+  if (tok) headers.set('Authorization', `Bearer ${tok}`);
+
+  const res = await fetch(`${baseUrl}/api/v1/admin/settings/reports/export?${params.toString()}`, {
+    method: 'GET',
+    headers,
+  });
+  if (!res.ok) {
+    let message = `HTTP ${res.status}`;
+    try {
+      const errJson = (await res.json()) as { error?: { message?: string } };
+      if (errJson?.error?.message) message = errJson.error.message;
+    } catch {
+      // ignore JSON parse failure
+    }
+    throw new Error(message);
+  }
+  const cd = res.headers.get('Content-Disposition') || '';
+  const match = /filename="([^"]+)"/.exec(cd);
+  const filename = match ? match[1] : `masked-${reportType}.${format}`;
+  return { blob: await res.blob(), filename };
 }

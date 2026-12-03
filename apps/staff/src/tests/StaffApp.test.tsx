@@ -581,4 +581,114 @@ describe('Staff Operations App', () => {
     expect(document.documentElement.dir).toBe('rtl');
     expect(screen.getByText('دليل المستخدمين (مقنّع)')).toBeInTheDocument();
   });
+
+  it('renders Phase 3 Masked Reports tab with preview generation, CSV/PDF export actions, and Arabic RTL', async () => {
+    const calledUrls: string[] = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockImplementation((url: string, init?: RequestInit) => {
+        calledUrls.push(url);
+        if (url.endsWith('/api/v1/auth/login')) {
+          return Promise.resolve({
+            ok: true,
+            json: async () => ({ success: true, data: { access_token: 'tok-adm', role: 'admin' } }),
+          });
+        }
+        if (url.endsWith('/api/v1/admin/settings')) {
+          return Promise.resolve({
+            ok: true,
+            json: async () => ({
+              success: true,
+              data: {
+                sections: ['users', 'database', 'deployment', 'backup', 'logs', 'chat_history', 'reports'],
+                deployment_mode: 'native',
+                cloud_notice: null,
+                items: [],
+              },
+            }),
+          });
+        }
+        if (url.includes('/api/v1/admin/settings/reports/history')) {
+          return Promise.resolve({
+            ok: true,
+            json: async () => ({
+              success: true,
+              data: { items: [], total: 0, page: 1, page_size: 15 },
+            }),
+          });
+        }
+        if (url.endsWith('/api/v1/admin/settings/reports/generate') && init?.method === 'POST') {
+          return Promise.resolve({
+            ok: true,
+            json: async () => ({
+              success: true,
+              data: {
+                report: {
+                  id: 'rep-1',
+                  report_type: 'transactions',
+                  export_format: 'json',
+                  generated_by_user_id: 'admin_1',
+                  generated_by_role: 'admin',
+                  filters: { currency: 'USD' },
+                  row_count: 1,
+                  generated_at: '2026-12-03T08:00:00Z',
+                },
+                columns: ['transaction_id', 'account_masked', 'amount_minor', 'currency'],
+                rows: [
+                  {
+                    transaction_id: 'tx_1',
+                    account_masked: '****1042',
+                    amount_minor: 12500,
+                    currency: 'USD',
+                  },
+                ],
+              },
+            }),
+          });
+        }
+        if (url.endsWith('/api/v1/admin/logs/step-up')) {
+          return Promise.resolve({
+            ok: true,
+            json: async () => ({
+              success: true,
+              data: { stepup_token: 'stepup-rep-tok', idle_timeout_minutes: 5, expires_in_seconds: 300 },
+            }),
+          });
+        }
+        return Promise.resolve({
+          ok: true,
+          json: async () => ({ success: true, data: [] }),
+        });
+      })
+    );
+
+    render(<App />);
+    fireEvent.change(screen.getByLabelText(/Email/i), { target: { value: 'admin@example.com' } });
+    fireEvent.change(screen.getByLabelText(/Password/i), { target: { value: 'password123' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Sign In' }));
+
+    await waitFor(() => expect(screen.getByLabelText('admin-settings-console')).toBeInTheDocument());
+
+    fireEvent.change(screen.getByLabelText(/Settings Step-Up Code/i), { target: { value: '654321' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Unlock Settings Changes' }));
+    await waitFor(() =>
+      expect(screen.getByText('Step-up session active for configuration changes.')).toBeInTheDocument()
+    );
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Reports' }));
+    await waitFor(() => expect(screen.getByLabelText('admin-settings-reports-section')).toBeInTheDocument());
+    expect(screen.getByRole('button', { name: 'Export CSV' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Export PDF' })).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText('Report type'), { target: { value: 'transactions' } });
+    fireEvent.change(screen.getByLabelText('Currency'), { target: { value: 'USD' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Generate Preview' }));
+
+    await waitFor(() => expect(screen.getByText('****1042')).toBeInTheDocument());
+    expect(calledUrls.some((u) => u.endsWith('/api/v1/admin/settings/reports/generate'))).toBe(true);
+
+    fireEvent.click(screen.getByRole('button', { name: 'العربية' }));
+    expect(document.documentElement.dir).toBe('rtl');
+    expect(screen.getByText('التقارير المقنّعة من الخادم (CSV / PDF)')).toBeInTheDocument();
+  });
 });

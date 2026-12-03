@@ -3,7 +3,7 @@
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import JSON, Boolean, DateTime, String, UniqueConstraint
+from sqlalchemy import JSON, Boolean, DateTime, Integer, String, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.models.base import TenantScopedModel
@@ -90,3 +90,27 @@ class AdminUserChangeRequest(TenantScopedModel):
     def __init__(self, **kwargs: Any) -> None:
         kwargs.setdefault("status", "pending_approval")
         super().__init__(**kwargs)
+
+
+REPORT_TYPES = ("users", "transactions", "chat_history", "logs")
+
+
+class AdminGeneratedReport(TenantScopedModel):
+    __tablename__ = "admin_generated_reports"
+
+    report_type: Mapped[str] = mapped_column(
+        String(32),
+        nullable=False,
+        index=True,
+        comment="users | transactions | chat_history | logs",
+    )
+    export_format: Mapped[str] = mapped_column(
+        String(16),
+        nullable=False,
+        comment="json | csv | pdf",
+    )
+    generated_by_user_id: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
+    generated_by_role: Mapped[str] = mapped_column(String(32), nullable=False)
+    filters_json: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict, nullable=False)
+    row_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    generated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)

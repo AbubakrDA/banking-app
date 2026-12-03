@@ -12,6 +12,7 @@ import {
   stepUpLogsSession,
   translations,
 } from '@shared/index';
+import { AdminSettingsReportsSection } from './AdminSettingsReportsSection';
 import { AdminSettingsUsersSection } from './AdminSettingsUsersSection';
 
 interface AdminSettingsConsoleProps {
@@ -280,6 +281,15 @@ export const AdminSettingsConsole: React.FC<AdminSettingsConsoleProps> = ({ lang
       <div role="tabpanel" aria-label={`settings-section-${activeSection}`} style={{ marginBottom: 20 }}>
         {activeSection === 'users' && (
           <AdminSettingsUsersSection
+            lang={lang}
+            stepupToken={stepupToken}
+            onError={setErrorMessage}
+            onStatus={setStatusMessage}
+          />
+        )}
+
+        {activeSection === 'reports' && (
+          <AdminSettingsReportsSection
             lang={lang}
             stepupToken={stepupToken}
             onError={setErrorMessage}

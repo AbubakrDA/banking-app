@@ -277,3 +277,22 @@ export interface AdminUserChangeItem {
   decided_at?: string | null;
   created_at: string;
 }
+
+export type AdminReportType = 'users' | 'transactions' | 'chat_history' | 'logs';
+
+export interface AdminReportRecordItem {
+  id: string;
+  report_type: AdminReportType | string;
+  export_format: 'json' | 'csv' | 'pdf' | string;
+  generated_by_user_id: string;
+  generated_by_role: string;
+  filters: Record<string, unknown>;
+  row_count: number;
+  generated_at: string;
+}
+
+export interface AdminReportPreviewResponse {
+  report: AdminReportRecordItem;
+  columns: string[];
+  rows: Array<Record<string, unknown>>;
+}

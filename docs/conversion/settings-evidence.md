@@ -179,6 +179,81 @@ BUILD_EXIT=0
 - English (Users Section): `docs/conversion/screens/settings-phase2-users-en.png`
 - Arabic RTL (Users Section): `docs/conversion/screens/settings-phase2-users-ar.png`
 
+---
+
+## Phase 3 Summary (Masked Reports)
+- **Model & Migration**:
+  - Added `AdminGeneratedReport` (`admin_generated_reports`) in `backend/app/models/admin_settings.py` recording `report_type`, `export_format`, `generated_by_user_id`, `generated_by_role`, `filters_json`, `row_count`, and `generated_at`, with Alembic migration `023_admin_generated_reports.py` (PostgreSQL RLS + SQLite compatible).
+- **Service & API**:
+  - `backend/app/services/infrastructure/admin_settings_reports.py` (`AdminSettingsReportsService`): server-side masked report generation for `users`, `transactions`, `chat_history` (metadata counts/dates only, no message text), and `logs`, with CSV export (RFC-4180 + formula injection guard) and ReportLab PDF export.
+  - Endpoints in `backend/app/api/v1/endpoints/admin_settings.py`: `GET /api/v1/admin/settings/reports/history`, `POST /api/v1/admin/settings/reports/generate`, and `GET /api/v1/admin/settings/reports/export` (`admin`-only, step-up protected on generate/export, audited via `ADMIN_SETTINGS_REPORT_GENERATED` and `ADMIN_SETTINGS_REPORTS_HISTORY_VIEW`).
+- **Staff UI**:
+  - `apps/staff/src/components/AdminSettingsReportsSection.tsx`, `packages/shared/src/adminSettingsClient.ts`, `types.ts`, `translations.ts`, and Vitest test in `apps/staff/src/tests/StaffApp.test.tsx`.
+
+## Tool Verification Outputs (Phase 3)
+
+### 1. Backend Ruff
+Command:
+```powershell
+cd backend && python -m ruff check app tests/test_admin_settings_phase3_reports.py --statistics
+```
+Output:
+```text
+RUFF_EXIT=0
+```
+
+### 2. Backend Mypy Strict
+Command:
+```powershell
+cd backend && python -m mypy --strict --explicit-package-bases --follow-imports=silent app/models/admin_settings.py app/services/infrastructure/admin_settings_reports.py app/api/v1/endpoints/admin_settings.py
+```
+Output:
+```text
+Success: no issues found in 3 source files
+MYPY_EXIT=0
+```
+
+### 3. Backend Pytest
+Targeted Phase 3 (`tests/test_admin_settings_phase3_reports.py`):
+```text
+tests/test_admin_settings_phase3_reports.py::test_reports_rbac_and_stepup_required PASSED [ 50%]
+tests/test_admin_settings_phase3_reports.py::test_all_four_masked_reports_csv_and_pdf_exclude_pii_and_audit PASSED [100%]
+
+============================== 2 passed, 1 warning in 1.17s ===================
+```
+
+Full suite run:
+```text
+SKIPPED [1] tests\test_rls_postgres_integration.py:25: Skipped on SQLite / non-PostgreSQL: live PostgreSQL 16 + non-superuser role required (POSTGRES_TEST_URL unset or non-PostgreSQL)
+106 passed, 1 skipped, 1 warning in 5.89s
+```
+
+### 4. Alembic Migration (SQLite)
+```text
+INFO  [alembic.runtime.migration] Running upgrade 022_user_last_login_and_admin_user_changes -> 023_admin_generated_reports, Add admin_generated_reports table with PostgreSQL RLS.
+ALEMBIC_EXIT=0
+```
+
+### 5. Frontend Typecheck, Tests & Build
+Command:
+```powershell
+npm run typecheck && npm test && npm run build
+```
+Output:
+```text
+TYPECHECK_EXIT=0
+Customer App Vitest: Test Files 1 passed (1), Tests 3 passed (3)
+Staff App Vitest:    Test Files 1 passed (1), Tests 8 passed (8)
+TEST_EXIT=0
+Customer App build:  dist/assets/index-CHBun06V.js  164.45 kB (built in 1.35s)
+Staff App build:     dist/assets/index-CmzrF_kr.js  208.11 kB (built in 1.02s)
+BUILD_EXIT=0
+```
+
+## Screenshots (Phase 3)
+- English (Reports Section): `docs/conversion/screens/settings-phase3-reports-en.png`
+- Arabic RTL (Reports Section): `docs/conversion/screens/settings-phase3-reports-ar.png`
+
 ## Open Decisions for Owner
 1. **Backup targets**: Confirm configured named storage locations / mount paths and S3 bucket policy before Phase 4/5 execution.
 2. **Retention**: Confirm default retention period (currently 90 days per `docs/decisions.md`, configurable in admin settings) across backups, logs, and chat metadata.
