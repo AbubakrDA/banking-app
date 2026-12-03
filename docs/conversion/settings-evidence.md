@@ -411,6 +411,77 @@ BUILD_EXIT=0
 - English (Logs Copy): `docs/conversion/screens/settings-phase5-logs-copy-en.png`
 - Arabic RTL (Logs Copy): `docs/conversion/screens/settings-phase5-logs-copy-ar.png`
 
+---
+
+## Phase 6 Summary (Log File View and Chat History)
+- **Backend Services & APIs**:
+  - Added `AdminSettingsLogViewService` and `AdminSettingsChatHistoryService` in `backend/app/services/infrastructure/admin_settings_logs_chat.py` and endpoints in `backend/app/api/v1/endpoints/admin_settings.py`:
+    - `GET /api/v1/admin/settings/logs/view`: `admin`-only, MFA step-up required (`enforce_logs_stepup`), read-only paginated & PII-masked log stream with level/search filters, no raw file download, audited via `ADMIN_SETTINGS_LOG_FILE_VIEW`.
+    - `GET /api/v1/admin/settings/chat-history`: `admin`-only, returns conversation metadata (`message_count`, `flagged_count`, `first_message_at`, `last_message_at`, `channel`, `status`) ONLY, never returning message or summary text, audited via `ADMIN_SETTINGS_CHAT_HISTORY_VIEW`.
+    - `POST /api/v1/admin/settings/chat-history/step-up` & `POST /api/v1/admin/settings/chat-history/{conversation_id}/unmask`: issues a separate `admin_chat_unmask` scoped HMAC token (`X-Chat-Unmask-Token`, refusing general `X-Logs-Stepup-Token` tokens with `403`) requiring a stated reason (`>= chat_unmask_reason_min_length`, default 10 chars) and logging every authorization/unmask/denial in `AuditLog`.
+- **Staff UI**:
+  - `apps/staff/src/components/AdminSettingsLogsViewSection.tsx` and `apps/staff/src/components/AdminSettingsChatHistorySection.tsx` mounted in `Logs` and `Chat history` tabs of `AdminSettingsConsole.tsx`, with EN/AR RTL strings (`adminSettingsClient.ts`, `types.ts`, `translations.ts`) and Vitest coverage in `StaffApp.test.tsx`.
+
+## Tool Verification Outputs (Phase 6)
+
+### 1. Backend Ruff
+Command:
+```powershell
+cd backend && python -m ruff check app tests/test_admin_settings_phase6_logs_chat.py --statistics
+```
+Output:
+```text
+RUFF_EXIT=0
+```
+
+### 2. Backend Mypy Strict
+Command:
+```powershell
+cd backend && python -m mypy --strict --explicit-package-bases --follow-imports=silent app/services/infrastructure/admin_settings_logs_chat.py app/api/v1/endpoints/admin_settings.py
+```
+Output:
+```text
+Success: no issues found in 2 source files
+MYPY_EXIT=0
+```
+
+### 3. Backend Pytest
+Targeted Phase 6 (`tests/test_admin_settings_phase6_logs_chat.py`):
+```text
+tests/test_admin_settings_phase6_logs_chat.py::test_phase6_rbac_no_direct_log_or_storage_file_routes PASSED [ 50%]
+tests/test_admin_settings_phase6_logs_chat.py::test_phase6_masked_log_view_and_chat_history_metadata_vs_stated_reason_unmask PASSED [100%]
+
+============================== 2 passed, 1 warning in 0.90s ===================
+```
+
+Full suite run:
+```text
+SKIPPED [1] tests\test_rls_postgres_integration.py:25: Skipped on SQLite / non-PostgreSQL: live PostgreSQL 16 + non-superuser role required (POSTGRES_TEST_URL unset or non-PostgreSQL)
+112 passed, 1 skipped, 1 warning in 8.08s
+```
+
+### 4. Frontend Typecheck, Tests & Build
+Command:
+```powershell
+npm run typecheck && npm test && npm run build
+```
+Output:
+```text
+TYPECHECK_EXIT=0
+Customer App Vitest: Test Files 1 passed (1), Tests 3 passed (3)
+Staff App Vitest:    Test Files 1 passed (1), Tests 11 passed (11)
+TEST_EXIT=0
+Customer App build:  dist/assets/index-UPwR6u89.js  169.34 kB (built in 1.09s)
+Staff App build:     dist/assets/index-BOHBIcwN.js  232.70 kB (built in 1.19s)
+BUILD_EXIT=0
+```
+
+## Screenshots (Phase 6)
+- English (Masked Log File View): `docs/conversion/screens/settings-phase6-logs-view-en.png`
+- Arabic RTL (Masked Log File View): `docs/conversion/screens/settings-phase6-logs-view-ar.png`
+- English (Chat History Metadata & Unmask): `docs/conversion/screens/settings-phase6-chat-history-en.png`
+- Arabic RTL (Chat History Metadata & Unmask): `docs/conversion/screens/settings-phase6-chat-history-ar.png`
+
 ## Open Decisions for Owner
 1. **Backup targets**: Confirm configured named storage locations / mount paths and S3 bucket policy before Phase 4/5 execution.
 2. **Retention**: Confirm default retention period (currently 90 days per `docs/decisions.md`, configurable in admin settings) across backups, logs, and chat metadata.

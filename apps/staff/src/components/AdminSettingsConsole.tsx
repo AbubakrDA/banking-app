@@ -13,7 +13,9 @@ import {
   translations,
 } from '@shared/index';
 import { AdminSettingsBackupSection } from './AdminSettingsBackupSection';
+import { AdminSettingsChatHistorySection } from './AdminSettingsChatHistorySection';
 import { AdminSettingsCopySection } from './AdminSettingsCopySection';
+import { AdminSettingsLogsViewSection } from './AdminSettingsLogsViewSection';
 import { AdminSettingsReportsSection } from './AdminSettingsReportsSection';
 import { AdminSettingsUsersSection } from './AdminSettingsUsersSection';
 
@@ -308,11 +310,27 @@ export const AdminSettingsConsole: React.FC<AdminSettingsConsoleProps> = ({ lang
           />
         )}
 
+        {activeSection === 'logs' && (
+          <AdminSettingsLogsViewSection
+            lang={lang}
+            stepupToken={stepupToken}
+            onError={setErrorMessage}
+          />
+        )}
+
         {(activeSection === 'database' || activeSection === 'logs') && (
           <AdminSettingsCopySection
             resourceType={activeSection}
             lang={lang}
             stepupToken={stepupToken}
+            onError={setErrorMessage}
+            onStatus={setStatusMessage}
+          />
+        )}
+
+        {activeSection === 'chat_history' && (
+          <AdminSettingsChatHistorySection
+            lang={lang}
             onError={setErrorMessage}
             onStatus={setStatusMessage}
           />

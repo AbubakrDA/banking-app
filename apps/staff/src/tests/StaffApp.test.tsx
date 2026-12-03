@@ -934,4 +934,176 @@ describe('Staff Operations App', () => {
     expect(document.documentElement.dir).toBe('rtl');
     expect(screen.getByText('نسخ السجلات المشفر (الأهداف المعتمدة فقط)')).toBeInTheDocument();
   });
+
+  it('renders Phase 6 Masked Log File View and Chat History metadata vs separate step-up + stated reason unmask', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockImplementation((url: string, init?: RequestInit) => {
+        if (url.endsWith('/api/v1/auth/login')) {
+          return Promise.resolve({
+            ok: true,
+            json: async () => ({ success: true, data: { access_token: 'tok-adm', role: 'admin' } }),
+          });
+        }
+        if (url.endsWith('/api/v1/admin/settings')) {
+          return Promise.resolve({
+            ok: true,
+            json: async () => ({
+              success: true,
+              data: {
+                sections: ['users', 'database', 'deployment', 'backup', 'logs', 'chat_history', 'reports'],
+                deployment_mode: 'native',
+                cloud_notice: null,
+                items: [],
+              },
+            }),
+          });
+        }
+        if (url.includes('/api/v1/admin/settings/logs/view')) {
+          return Promise.resolve({
+            ok: true,
+            json: async () => ({
+              success: true,
+              data: {
+                items: [
+                  {
+                    line_number: 1,
+                    source: 'audit_log',
+                    level: 'INFO',
+                    event: 'TRANSFER_REVIEWED',
+                    actor_id: 'admin_1',
+                    actor_role: 'admin',
+                    status: 'SUCCESS',
+                    message_masked: 'event=TRANSFER_REVIEWED target=acct:[PII_ACCT_1]',
+                    timestamp: '2026-12-03T09:30:00Z',
+                  },
+                ],
+                total: 1,
+                page: 1,
+                page_size: 10,
+              },
+            }),
+          });
+        }
+        if (url.endsWith('/api/v1/admin/settings/chat-history/step-up') && init?.method === 'POST') {
+          return Promise.resolve({
+            ok: true,
+            json: async () => ({
+              success: true,
+              data: {
+                chat_stepup_token: 'chat-unmask-tok',
+                stated_reason: 'Escalated fraud investigation case #99',
+                expires_in_seconds: 180,
+              },
+            }),
+          });
+        }
+        if (url.endsWith('/api/v1/admin/settings/chat-history/conv_1/unmask') && init?.method === 'POST') {
+          return Promise.resolve({
+            ok: true,
+            json: async () => ({
+              success: true,
+              data: {
+                conversation_id: 'conv_1',
+                channel: 'web',
+                status: 'escalated',
+                stated_reason: 'Escalated fraud investigation case #99',
+                viewed_by_user_id: 'admin_1',
+                viewed_at: '2026-12-03T09:31:00Z',
+                messages: [
+                  {
+                    id: 'm1',
+                    sender_type: 'customer',
+                    content: 'Disputed wire transaction details',
+                    is_flagged: true,
+                    created_at: '2026-12-03T09:00:00Z',
+                  },
+                ],
+              },
+            }),
+          });
+        }
+        if (url.includes('/api/v1/admin/settings/chat-history')) {
+          return Promise.resolve({
+            ok: true,
+            json: async () => ({
+              success: true,
+              data: {
+                items: [
+                  {
+                    conversation_id: 'conv_1',
+                    customer_id: 'cust_1',
+                    channel: 'web',
+                    status: 'escalated',
+                    message_count: 1,
+                    flagged_count: 1,
+                    first_message_at: '2026-12-03T09:00:00Z',
+                    last_message_at: '2026-12-03T09:00:00Z',
+                    created_at: '2026-12-03T09:00:00Z',
+                  },
+                ],
+                total: 1,
+                page: 1,
+                page_size: 15,
+              },
+            }),
+          });
+        }
+        if (url.endsWith('/api/v1/admin/logs/step-up')) {
+          return Promise.resolve({
+            ok: true,
+            json: async () => ({
+              success: true,
+              data: { stepup_token: 'stepup-p6-tok', idle_timeout_minutes: 5, expires_in_seconds: 300 },
+            }),
+          });
+        }
+        return Promise.resolve({
+          ok: true,
+          json: async () => ({ success: true, data: [] }),
+        });
+      })
+    );
+
+    render(<App />);
+    fireEvent.change(screen.getByLabelText(/Email/i), { target: { value: 'admin@example.com' } });
+    fireEvent.change(screen.getByLabelText(/Password/i), { target: { value: 'password123' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Sign In' }));
+
+    await waitFor(() => expect(screen.getByLabelText('admin-settings-console')).toBeInTheDocument());
+
+    fireEvent.change(screen.getByLabelText(/Settings Step-Up Code/i), { target: { value: '654321' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Unlock Settings Changes' }));
+    await waitFor(() =>
+      expect(screen.getByText('Step-up session active for configuration changes.')).toBeInTheDocument()
+    );
+
+    // 1. Logs tab: masked paginated log stream, no raw download
+    fireEvent.click(screen.getByRole('tab', { name: 'Logs' }));
+    await waitFor(() => expect(screen.getByText(/TRANSFER_REVIEWED/)).toBeInTheDocument());
+
+    // 2. Chat history tab: metadata only initially
+    fireEvent.click(screen.getByRole('tab', { name: 'Chat history' }));
+    await waitFor(() => expect(screen.getByText('conv_1')).toBeInTheDocument());
+    expect(screen.queryByText('Disputed wire transaction details')).not.toBeInTheDocument();
+
+    // 3. Separate chat unmask step-up + stated reason unlocks message transcript
+    fireEvent.change(screen.getByLabelText(/Stated Investigation Reason/i), {
+      target: { value: 'Escalated fraud investigation case #99' },
+    });
+    fireEvent.change(screen.getByLabelText(/Separate Chat Unmask MFA Code/i), {
+      target: { value: '654321' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Authorize Chat Text View' }));
+
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'View Text' })).not.toBeDisabled()
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'View Text' }));
+    await waitFor(() => expect(screen.getByText('Disputed wire transaction details')).toBeInTheDocument());
+
+    fireEvent.click(screen.getByRole('button', { name: 'العربية' }));
+    expect(document.documentElement.dir).toBe('rtl');
+    expect(screen.getByText('بيانات سجل المحادثات الوصفية')).toBeInTheDocument();
+  });
 });

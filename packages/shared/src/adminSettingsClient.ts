@@ -12,7 +12,11 @@ import {
   AdminSettingValue,
   AdminUserChangeItem,
   BackupTargetInfo,
+  ChatHistoryMetadataItem,
+  ChatUnmaskedConversationResponse,
+  ChatUnmaskStepUpResponse,
   CopyTargetInfo,
+  MaskedLogLineItem,
   PaginatedResult,
 } from './types';
 
@@ -267,4 +271,64 @@ export async function executeDataCopyOrMove(
     headers: { 'X-Logs-Stepup-Token': stepupToken },
     body: JSON.stringify({ resource_type: resourceType, action, target_name: targetName }),
   });
+}
+
+export async function fetchMaskedLogView(
+  filters: { level?: string; search?: string; page?: number; page_size?: number },
+  stepupToken: string
+): Promise<PaginatedResult<MaskedLogLineItem>> {
+  const params = new URLSearchParams();
+  if (filters.level) params.set('level', filters.level);
+  if (filters.search) params.set('search', filters.search);
+  const page = filters.page ?? 1;
+  const pageSize = filters.page_size ?? 10;
+  params.set('page', String(page));
+  params.set('page_size', String(pageSize));
+  const res = await apiRequest<PaginatedResult<MaskedLogLineItem> | MaskedLogLineItem[]>(
+    `/api/v1/admin/settings/logs/view?${params.toString()}`,
+    { headers: { 'X-Logs-Stepup-Token': stepupToken } }
+  );
+  return normalizeUserPage(res, page, pageSize);
+}
+
+export async function fetchChatHistoryMetadata(
+  filters: { channel?: string; status?: string; page?: number; page_size?: number } = {}
+): Promise<PaginatedResult<ChatHistoryMetadataItem>> {
+  const params = new URLSearchParams();
+  if (filters.channel) params.set('channel', filters.channel);
+  if (filters.status) params.set('status', filters.status);
+  const page = filters.page ?? 1;
+  const pageSize = filters.page_size ?? 15;
+  params.set('page', String(page));
+  params.set('page_size', String(pageSize));
+  const res = await apiRequest<PaginatedResult<ChatHistoryMetadataItem> | ChatHistoryMetadataItem[]>(
+    `/api/v1/admin/settings/chat-history?${params.toString()}`
+  );
+  return normalizeUserPage(res, page, pageSize);
+}
+
+export async function stepUpChatHistoryUnmask(
+  mfaCode: string,
+  reason: string
+): Promise<ChatUnmaskStepUpResponse> {
+  return apiRequest<ChatUnmaskStepUpResponse>('/api/v1/admin/settings/chat-history/step-up', {
+    method: 'POST',
+    headers: { 'X-MFA-Code': mfaCode },
+    body: JSON.stringify({ mfa_code: mfaCode, reason }),
+  });
+}
+
+export async function viewUnmaskedChatHistory(
+  conversationId: string,
+  reason: string,
+  chatUnmaskToken: string
+): Promise<ChatUnmaskedConversationResponse> {
+  return apiRequest<ChatUnmaskedConversationResponse>(
+    `/api/v1/admin/settings/chat-history/${encodeURIComponent(conversationId)}/unmask`,
+    {
+      method: 'POST',
+      headers: { 'X-Chat-Unmask-Token': chatUnmaskToken },
+      body: JSON.stringify({ reason }),
+    }
+  );
 }

@@ -27,6 +27,14 @@ from app.services.infrastructure.admin_settings_copy import (
     AdminSettingsCopyService,
     CopyTargetInfo,
 )
+from app.services.infrastructure.admin_settings_logs_chat import (
+    AdminSettingsChatHistoryService,
+    AdminSettingsLogViewService,
+    ChatHistoryMetadataItem,
+    ChatUnmaskedConversationResponse,
+    ChatUnmaskStepUpResponse,
+    MaskedLogLineItem,
+)
 from app.services.infrastructure.admin_settings_reports import (
     AdminReportPreviewResponse,
     AdminReportRecordItem,
@@ -75,6 +83,15 @@ class ExecuteCopyRequest(BaseModel):
     action: str = "copy"
     target_name: str
     destination_path: str | None = None
+
+
+class ChatUnmaskStepUpRequest(BaseModel):
+    mfa_code: str | None = None
+    reason: str | None = None
+
+
+class ChatUnmaskViewRequest(BaseModel):
+    reason: str | None = None
 
 
 @router.get("", response_model=APIResponse[AdminSettingsOverview])
@@ -638,6 +655,119 @@ async def execute_encrypted_copy_or_move(
     )
     return APIResponse.ok(
         data=item,
+        request_id=getattr(request.state, "request_id", None),
+        tenant_id=current_user.tenant_id,
+    )
+
+
+@router.get("/logs/view", response_model=APIResponse[PaginatedResult[MaskedLogLineItem]])
+async def view_masked_log_entries(
+    request: Request,
+    response: Response,
+    _surface: Annotated[AuthenticatedUser, Depends(require_surface("staff"))],
+    current_user: Annotated[AuthenticatedUser, Depends(require_roles("admin"))],
+    db: Annotated[AsyncSession, Depends(get_db)],
+    level: Annotated[str | None, Query()] = None,
+    search: Annotated[str | None, Query()] = None,
+    page: Annotated[int, Query(ge=1)] = 1,
+    page_size: Annotated[int, Query(ge=1, le=50)] = 20,
+    x_logs_stepup_token: Annotated[str | None, Header(alias="X-Logs-Stepup-Token")] = None,
+    x_mfa_code: Annotated[str | None, Header(alias="X-MFA-Code")] = None,
+) -> APIResponse[PaginatedResult[MaskedLogLineItem]]:
+    await enforce_logs_stepup(
+        current_user,
+        db,
+        response,
+        x_logs_stepup_token,
+        x_mfa_code,
+        action="admin_log_file_view",
+        target_resource="admin:settings:logs:view",
+    )
+    result = await AdminSettingsLogViewService.list_masked_log_entries(
+        db,
+        current_user,
+        level=level,
+        search=search,
+        page=page,
+        page_size=page_size,
+    )
+    return APIResponse.ok(
+        data=result,
+        request_id=getattr(request.state, "request_id", None),
+        tenant_id=current_user.tenant_id,
+    )
+
+
+@router.get("/chat-history", response_model=APIResponse[PaginatedResult[ChatHistoryMetadataItem]])
+async def list_chat_history_metadata(
+    request: Request,
+    _surface: Annotated[AuthenticatedUser, Depends(require_surface("staff"))],
+    current_user: Annotated[AuthenticatedUser, Depends(require_roles("admin"))],
+    db: Annotated[AsyncSession, Depends(get_db)],
+    channel: Annotated[str | None, Query()] = None,
+    status_filter: Annotated[str | None, Query(alias="status")] = None,
+    page: Annotated[int, Query(ge=1)] = 1,
+    page_size: Annotated[int, Query(ge=1, le=100)] = 20,
+) -> APIResponse[PaginatedResult[ChatHistoryMetadataItem]]:
+    result = await AdminSettingsChatHistoryService.list_chat_metadata(
+        db,
+        current_user,
+        channel=channel,
+        status_filter=status_filter,
+        page=page,
+        page_size=page_size,
+    )
+    return APIResponse.ok(
+        data=result,
+        request_id=getattr(request.state, "request_id", None),
+        tenant_id=current_user.tenant_id,
+    )
+
+
+@router.post("/chat-history/step-up", response_model=APIResponse[ChatUnmaskStepUpResponse])
+async def step_up_chat_history_unmask(
+    payload: ChatUnmaskStepUpRequest,
+    request: Request,
+    _surface: Annotated[AuthenticatedUser, Depends(require_surface("staff"))],
+    current_user: Annotated[AuthenticatedUser, Depends(require_roles("admin"))],
+    db: Annotated[AsyncSession, Depends(get_db)],
+    x_mfa_code: Annotated[str | None, Header(alias="X-MFA-Code")] = None,
+) -> APIResponse[ChatUnmaskStepUpResponse]:
+    result = await AdminSettingsChatHistoryService.step_up_chat_unmask(
+        db,
+        current_user,
+        mfa_code=x_mfa_code or payload.mfa_code,
+        reason=payload.reason,
+    )
+    return APIResponse.ok(
+        data=result,
+        request_id=getattr(request.state, "request_id", None),
+        tenant_id=current_user.tenant_id,
+    )
+
+
+@router.post(
+    "/chat-history/{conversation_id}/unmask",
+    response_model=APIResponse[ChatUnmaskedConversationResponse],
+)
+async def view_unmasked_chat_history(
+    conversation_id: str,
+    payload: ChatUnmaskViewRequest,
+    request: Request,
+    _surface: Annotated[AuthenticatedUser, Depends(require_surface("staff"))],
+    current_user: Annotated[AuthenticatedUser, Depends(require_roles("admin"))],
+    db: Annotated[AsyncSession, Depends(get_db)],
+    x_chat_unmask_token: Annotated[str | None, Header(alias="X-Chat-Unmask-Token")] = None,
+) -> APIResponse[ChatUnmaskedConversationResponse]:
+    result = await AdminSettingsChatHistoryService.view_unmasked_conversation(
+        db,
+        current_user,
+        conversation_id=conversation_id,
+        chat_stepup_token=x_chat_unmask_token,
+        reason=payload.reason,
+    )
+    return APIResponse.ok(
+        data=result,
         request_id=getattr(request.state, "request_id", None),
         tenant_id=current_user.tenant_id,
     )

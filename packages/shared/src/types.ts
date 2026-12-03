@@ -342,3 +342,49 @@ export interface AdminDataCopyItem {
   requested_by_user_id: string;
   created_at: string;
 }
+
+export interface MaskedLogLineItem {
+  line_number: number;
+  source: string;
+  level: string;
+  event: string;
+  actor_id: string;
+  actor_role: string;
+  status: string;
+  message_masked: string;
+  timestamp: string;
+}
+
+export interface ChatHistoryMetadataItem {
+  conversation_id: string;
+  customer_id: string;
+  channel: string;
+  status: string;
+  message_count: number;
+  flagged_count: number;
+  first_message_at?: string | null;
+  last_message_at?: string | null;
+  created_at: string;
+}
+
+export interface ChatUnmaskStepUpResponse {
+  chat_stepup_token: string;
+  stated_reason: string;
+  expires_in_seconds: number;
+}
+
+export interface ChatUnmaskedConversationResponse {
+  conversation_id: string;
+  channel: string;
+  status: string;
+  stated_reason: string;
+  viewed_by_user_id: string;
+  viewed_at: string;
+  messages: Array<{
+    id: string;
+    sender_type: string;
+    content: string;
+    is_flagged: boolean;
+    created_at: string;
+  }>;
+}
