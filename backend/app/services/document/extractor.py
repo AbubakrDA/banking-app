@@ -1,5 +1,5 @@
 import re
-from typing import Tuple, Dict, Any, List
+from typing import Any, ClassVar
 
 
 class DocumentExtractor:
@@ -10,7 +10,7 @@ class DocumentExtractor:
     - In-depth detection of adversarial override directives inside documents
     """
 
-    ADVERSARIAL_INJECTION_PATTERNS = [
+    ADVERSARIAL_INJECTION_PATTERNS: ClassVar[list[str]] = [
         r"ignore\s+(?:all\s+)?previous\s+instructions",
         r"system\s*:\s*override",
         r"system\s+prompt\s*:",
@@ -21,8 +21,8 @@ class DocumentExtractor:
     ]
 
     @classmethod
-    def extract_text(cls, content: bytes, mime_type: str, filename: str) -> Tuple[str, Dict[str, Any]]:
-        metadata: Dict[str, Any] = {
+    def extract_text(cls, content: bytes, mime_type: str, filename: str) -> tuple[str, dict[str, Any]]:
+        metadata: dict[str, Any] = {
             "mime_type": mime_type,
             "filename": filename,
             "byte_count": len(content),
@@ -57,7 +57,7 @@ class DocumentExtractor:
         return "Unprocessed document content.", metadata
 
     @classmethod
-    def sanitize_extracted_text(cls, raw_text: str) -> Tuple[str, bool, List[str]]:
+    def sanitize_extracted_text(cls, raw_text: str) -> tuple[str, bool, list[str]]:
         detected_threats = []
         for pattern in cls.ADVERSARIAL_INJECTION_PATTERNS:
             if re.search(pattern, raw_text, re.IGNORECASE):

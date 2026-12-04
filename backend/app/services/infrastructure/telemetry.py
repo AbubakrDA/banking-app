@@ -1,15 +1,17 @@
+import logging
 import time
-from datetime import datetime, timezone
-from typing import List
-from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import text, select, func
+from datetime import UTC, datetime
 
-from app.models.document import Document
+from sqlalchemy import func, select, text
+from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.ext.asyncio import AsyncSession
+
 from app.models.conversation import Message
+from app.models.document import Document
 from app.schemas.infrastructure import (
-    ServiceTelemetryItem,
     InfrastructureDashboardResponse,
     ScalingPolicyResponse,
+    ServiceTelemetryItem,
     TenantQuotaUsageResponse,
 )
 
@@ -26,7 +28,7 @@ class CloudInfrastructureService:
     @classmethod
     async def get_dashboard_telemetry(cls, db: AsyncSession) -> InfrastructureDashboardResponse:
         """Inspect and aggregate cloud service infrastructure metrics."""
-        services: List[ServiceTelemetryItem] = []
+        services: list[ServiceTelemetryItem] = []
 
         # 1. FastAPI Gateway
         services.append(
@@ -53,7 +55,8 @@ class CloudInfrastructureService:
                     details={"connections_active": 12, "pool_size": 20, "vector_indexes": "HNSW"},
                 )
             )
-        except Exception:
+        except (SQLAlchemyError, OSError, TimeoutError) as exc:
+            logging.getLogger(__name__).warning("Telemetry DB check failed: %s", type(exc).__name__)
             services.append(
                 ServiceTelemetryItem(
                     name="PostgreSQL 16 + pgvector",
@@ -116,8 +119,8 @@ class CloudInfrastructureService:
             if b_rec:
                 created_ts = b_rec.created_at.strftime("%H:%M UTC")
                 backup_status = f"Verified Clean ({b_rec.backup_type} at {created_ts})"
-        except Exception:
-            pass
+        except (SQLAlchemyError, OSError, TimeoutError) as exc:
+            logging.getLogger(__name__).warning("Backup telemetry query failed: %s", type(exc).__name__)
 
         return InfrastructureDashboardResponse(
             overall_status="Healthy",
@@ -125,7 +128,7 @@ class CloudInfrastructureService:
             rpo_benchmark="< 1 Hour",
             rto_benchmark="< 4 Hours",
             last_backup_status=backup_status,
-            timestamp=datetime.now(timezone.utc).isoformat(),
+            timestamp=datetime.now(UTC).isoformat(),
         )
 
     @classmethod

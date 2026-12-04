@@ -15,7 +15,20 @@
 | Bilingual prompt-injection guard, PII masking, approved-only RAG | `VERIFIED` | Tested in `backend/tests/test_banking_ai.py` |
 | Transfer `Idempotency-Key`, cross-border & S5 sanctions feature flags | `VERIFIED` | Tested in `backend/tests/test_banking_rbac_matrix.py` and `test_requirements_coverage.py` |
 | In-memory frontend token store (no `localStorage`/`sessionStorage`) | `VERIFIED` | Implemented in `packages/shared/src/apiClient.ts` |
-| Live PostgreSQL Row-Level Security (RLS) isolation as `app_user` | `UNVERIFIED` | Skipped in local run (`POSTGRES_TEST_URL=UNSET`; no `psql` or `docker` installed) |
+| Live PostgreSQL Row-Level Security (RLS) isolation as `app_user` | `NOT VERIFIED` | `BLOCKED` in CI (`GitHub Actions is currently disabled for your account`); skipped locally on SQLite (`POSTGRES_TEST_URL` unset) |
+| Gitleaks secret scan (`ci-security-and-tests.yml`) | `NOT VERIFIED` | `BLOCKED` in CI (`GitHub Actions is currently disabled for your account`); `gitleaks` CLI not installed on Windows host |
+| Semgrep SAST (`ci-security-and-tests.yml`) | `NOT VERIFIED` | `BLOCKED` in CI (`GitHub Actions is currently disabled for your account`); `semgrep` CLI not installed on Windows host |
+| Bandit SAST (`bandit -r backend -x backend/tests,backend/.venv -ll -ii`) | `VERIFIED` | `0` High / `0` Medium findings across `11,071` LOC (`#nosec`: `0`); `0` findings in added agent-design modules |
 | Keycloak RS256 JWKS validation | `UNVERIFIED` | Requires live Keycloak JWKS endpoint |
 | ClamAV malware scanning in live deployment | `UNVERIFIED` | Disabled by default (`CLAMAV_ENABLED=False`); requires live `clamd` |
 | Native mobile secure-enclave plugin binding | `NOT BUILT` | Web/Capacitor privacy shield & background lock implemented; native OS plugin requires mobile build |
+
+## Open Pre-Existing Items (Bandit Low-Severity)
+
+- `backend/app/api/v1/endpoints/auth.py:80` (`B106`): `token_type="Bearer"` (OAuth2 token type string, not a credential).
+- `backend/app/core/config.py:104` (`B105`): production validator comparison against default placeholder `SECRET_KEY`.
+- `backend/scripts/check_env.py:7` (`B105`): `DEFAULT_DEV_SECRET` comparison constant used to reject default secrets in production checks.
+
+## Triage Decisions
+
+- **Non-Security Feature Hashing in RAG (`backend/app/services/rag/embedder.py` lines 27 & 36):** `VectorEmbedder.embed_text` uses `hashlib.md5(..., usedforsecurity=False)` solely as a deterministic projection bucket index and sign for 384-dimensional lexical-semantic embeddings (not for cryptographic integrity, passwords, tokens, or security decisions). Marking `usedforsecurity=False` avoids invalidating already-persisted chunk embeddings while eliminating the Bandit `B324` finding without `# nosec`.

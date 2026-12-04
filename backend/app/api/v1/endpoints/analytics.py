@@ -1,27 +1,28 @@
-import uuid
 import json
-from datetime import datetime, timezone
-from typing import List, Optional
-from fastapi import APIRouter, Depends, HTTPException, status, Request, Query
-from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select
+import uuid
+from datetime import UTC, datetime
+from typing import Annotated
 
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.core.auth import AuthenticatedUser, get_current_user, require_roles
 from app.core.database import get_db
-from app.core.auth import get_current_user, require_roles, AuthenticatedUser
-from app.models.analytics import AIInsight, OrganizationalMemoryEntry, ExecutiveReport
-from app.schemas.envelope import APIResponse
+from app.models.analytics import AIInsight, ExecutiveReport, OrganizationalMemoryEntry
 from app.schemas.analytics import (
-    KPIDashboardResponse,
-    AIInsightRead,
     AIInsightAcknowledge,
-    OrganizationalMemoryCreate,
-    OrganizationalMemoryRead,
+    AIInsightRead,
     CopilotQueryRequest,
     CopilotQueryResponse,
     ExecutiveReportCreate,
-    ExecutiveReportRead,
     ExecutiveReportExportResponse,
+    ExecutiveReportRead,
+    KPIDashboardResponse,
+    OrganizationalMemoryCreate,
+    OrganizationalMemoryRead,
 )
+from app.schemas.envelope import APIResponse
 from app.services.analytics.intelligence import AdminIntelligenceService
 
 router = APIRouter()
@@ -30,8 +31,8 @@ router = APIRouter()
 @router.get("/kpis", response_model=APIResponse[KPIDashboardResponse])
 async def get_kpis(
     request: Request,
-    current_user: AuthenticatedUser = Depends(get_current_user),
-    db: AsyncSession = Depends(get_db),
+    current_user: Annotated[AuthenticatedUser, Depends(get_current_user)],
+    db: Annotated[AsyncSession, Depends(get_db)],
 ) -> APIResponse[KPIDashboardResponse]:
     """Retrieve live aggregated KPI metrics for the tenant."""
     data = await AdminIntelligenceService.get_kpi_dashboard(current_user.tenant_id, db)
@@ -42,14 +43,14 @@ async def get_kpis(
     )
 
 
-@router.get("/insights", response_model=APIResponse[List[AIInsightRead]])
+@router.get("/insights", response_model=APIResponse[list[AIInsightRead]])
 async def list_insights(
     request: Request,
-    domain: Optional[str] = None,
-    evidence_tier: Optional[str] = None,
-    current_user: AuthenticatedUser = Depends(get_current_user),
-    db: AsyncSession = Depends(get_db),
-) -> APIResponse[List[AIInsightRead]]:
+    current_user: Annotated[AuthenticatedUser, Depends(get_current_user)],
+    db: Annotated[AsyncSession, Depends(get_db)],
+    domain: str | None = None,
+    evidence_tier: str | None = None,
+) -> APIResponse[list[AIInsightRead]]:
     """List AI Insights for the tenant."""
     query = select(AIInsight).where(AIInsight.tenant_id == current_user.tenant_id)
     if domain:
@@ -68,12 +69,12 @@ async def list_insights(
     )
 
 
-@router.post("/insights/generate", response_model=APIResponse[List[AIInsightRead]])
+@router.post("/insights/generate", response_model=APIResponse[list[AIInsightRead]])
 async def generate_insights(
     request: Request,
-    current_user: AuthenticatedUser = Depends(require_roles("owner", "admin")),
-    db: AsyncSession = Depends(get_db),
-) -> APIResponse[List[AIInsightRead]]:
+    current_user: Annotated[AuthenticatedUser, Depends(require_roles("owner", "admin"))],
+    db: Annotated[AsyncSession, Depends(get_db)],
+) -> APIResponse[list[AIInsightRead]]:
     """Trigger real-time operational analysis and synthesize AI insights."""
     insights = await AdminIntelligenceService.generate_ai_insights(
         tenant_id=current_user.tenant_id,
@@ -93,8 +94,8 @@ async def acknowledge_insight(
     insight_id: str,
     ack: AIInsightAcknowledge,
     request: Request,
-    current_user: AuthenticatedUser = Depends(require_roles("owner", "admin")),
-    db: AsyncSession = Depends(get_db),
+    current_user: Annotated[AuthenticatedUser, Depends(require_roles("owner", "admin"))],
+    db: Annotated[AsyncSession, Depends(get_db)],
 ) -> APIResponse[AIInsightRead]:
     """Acknowledge or dismiss an AI insight."""
     res = await db.execute(
@@ -112,7 +113,7 @@ async def acknowledge_insight(
 
     insight.is_acknowledged = ack.acknowledged
     insight.acknowledged_by = current_user.user_id
-    insight.acknowledged_at = datetime.now(timezone.utc)
+    insight.acknowledged_at = datetime.now(UTC)
     await db.commit()
 
     return APIResponse.ok(
@@ -122,13 +123,13 @@ async def acknowledge_insight(
     )
 
 
-@router.get("/organizational-memory", response_model=APIResponse[List[OrganizationalMemoryRead]])
+@router.get("/organizational-memory", response_model=APIResponse[list[OrganizationalMemoryRead]])
 async def list_organizational_memory(
     request: Request,
-    category: Optional[str] = None,
-    current_user: AuthenticatedUser = Depends(get_current_user),
-    db: AsyncSession = Depends(get_db),
-) -> APIResponse[List[OrganizationalMemoryRead]]:
+    current_user: Annotated[AuthenticatedUser, Depends(get_current_user)],
+    db: Annotated[AsyncSession, Depends(get_db)],
+    category: str | None = None,
+) -> APIResponse[list[OrganizationalMemoryRead]]:
     """Retrieve organizational memory playbooks and historical resolutions."""
     query = select(OrganizationalMemoryEntry).where(
         OrganizationalMemoryEntry.tenant_id == current_user.tenant_id
@@ -151,8 +152,8 @@ async def list_organizational_memory(
 async def create_organizational_memory(
     entry_in: OrganizationalMemoryCreate,
     request: Request,
-    current_user: AuthenticatedUser = Depends(require_roles("owner", "admin")),
-    db: AsyncSession = Depends(get_db),
+    current_user: Annotated[AuthenticatedUser, Depends(require_roles("owner", "admin"))],
+    db: Annotated[AsyncSession, Depends(get_db)],
 ) -> APIResponse[OrganizationalMemoryRead]:
     """Record a new organizational memory entry or operational playbook."""
     entry = OrganizationalMemoryEntry(
@@ -180,8 +181,8 @@ async def create_organizational_memory(
 async def query_copilot(
     query_in: CopilotQueryRequest,
     request: Request,
-    current_user: AuthenticatedUser = Depends(require_roles("owner", "admin")),
-    db: AsyncSession = Depends(get_db),
+    current_user: Annotated[AuthenticatedUser, Depends(require_roles("owner", "admin"))],
+    db: Annotated[AsyncSession, Depends(get_db)],
 ) -> APIResponse[CopilotQueryResponse]:
     """Ask Analytics Copilot an administrative analytics query (governed read-only)."""
     resp = await AdminIntelligenceService.query_analytics_copilot(
@@ -196,13 +197,13 @@ async def query_copilot(
     )
 
 
-@router.get("/reports", response_model=APIResponse[List[ExecutiveReportRead]])
+@router.get("/reports", response_model=APIResponse[list[ExecutiveReportRead]])
 async def list_reports(
     request: Request,
-    period_type: Optional[str] = None,
-    current_user: AuthenticatedUser = Depends(get_current_user),
-    db: AsyncSession = Depends(get_db),
-) -> APIResponse[List[ExecutiveReportRead]]:
+    current_user: Annotated[AuthenticatedUser, Depends(get_current_user)],
+    db: Annotated[AsyncSession, Depends(get_db)],
+    period_type: str | None = None,
+) -> APIResponse[list[ExecutiveReportRead]]:
     """List compiled executive intelligence reports."""
     query = select(ExecutiveReport).where(ExecutiveReport.tenant_id == current_user.tenant_id)
     if period_type:
@@ -223,8 +224,8 @@ async def list_reports(
 async def generate_report(
     rep_in: ExecutiveReportCreate,
     request: Request,
-    current_user: AuthenticatedUser = Depends(require_roles("owner", "admin")),
-    db: AsyncSession = Depends(get_db),
+    current_user: Annotated[AuthenticatedUser, Depends(require_roles("owner", "admin"))],
+    db: Annotated[AsyncSession, Depends(get_db)],
 ) -> APIResponse[ExecutiveReportRead]:
     """Compile and persist an Executive Intelligence Report."""
     report = await AdminIntelligenceService.generate_executive_report(
@@ -246,9 +247,9 @@ async def generate_report(
 async def export_report(
     report_id: str,
     request: Request,
-    export_format: str = Query("json", alias="format", pattern="^(json|csv)$"),
-    current_user: AuthenticatedUser = Depends(get_current_user),
-    db: AsyncSession = Depends(get_db),
+    current_user: Annotated[AuthenticatedUser, Depends(get_current_user)],
+    db: Annotated[AsyncSession, Depends(get_db)],
+    export_format: Annotated[str, Query(alias="format", pattern="^(json|csv)$")] = "json",
 ) -> APIResponse[ExecutiveReportExportResponse]:
     """Export an executive report as structured JSON or CSV."""
     res = await db.execute(

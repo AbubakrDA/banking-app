@@ -2,7 +2,7 @@ name: CI Security & Test Pipeline
 
 on:
   push:
-    branches: [master, main, "harden/**"]
+    branches: [master, main, "harden/**", "reland/**"]
   pull_request:
     branches: [master, main]
 
@@ -39,19 +39,81 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements.txt
           pip install pytest pytest-asyncio pytest-cov aiosqlite httpx greenlet ruff mypy
-      - name: Ruff lint & Mypy typecheck (app/services/)
+      - name: Ruff lint & Mypy strict typecheck (privacy, ai, tools/domains)
         working-directory: backend
         run: |
           ruff check app
-          mypy app/services/
+          mypy --strict --explicit-package-bases --follow-imports=silent app/services/privacy app/services/ai app/services/tools/domains
+      - name: Run Alembic migrations & configure non-superuser app_user for RLS
+        working-directory: backend
+        env:
+          ENVIRONMENT: test
+          SECRET_KEY: ci-test-secret-key-not-for-production
+          DATABASE_URL: postgresql+asyncpg://banking-ai-platform:banking_ai_ci_password@localhost:5432/banking_ai_test
+        run: |
+          python - << 'PY'
+          import asyncio, asyncpg
+          async def wait_pg():
+              for i in range(15):
+                  try:
+                      conn = await asyncpg.connect("postgresql://banking-ai-platform:banking_ai_ci_password@localhost:5432/banking_ai_test")
+                      await conn.close()
+                      return
+                  except Exception:
+                      await asyncio.sleep(2)
+              raise RuntimeError("PostgreSQL did not become ready in time")
+          asyncio.run(wait_pg())
+          PY
+          python -m alembic upgrade head
+          python - << 'PY'
+          import asyncio, asyncpg
+          async def setup_rls_user():
+              conn = await asyncpg.connect("postgresql://banking-ai-platform:banking_ai_ci_password@localhost:5432/banking_ai_test")
+              try:
+                  await conn.execute("""
+                      DO $$
+                      BEGIN
+                          IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'app_user') THEN
+                              CREATE ROLE app_user WITH LOGIN PASSWORD 'app_user_ci_password' NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE;
+                          END IF;
+                      END $$;
+                  """)
+                  await conn.execute("GRANT CONNECT ON DATABASE banking_ai_test TO app_user;")
+                  await conn.execute("GRANT USAGE ON SCHEMA public TO app_user;")
+                  await conn.execute("GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO app_user;")
+                  await conn.execute("GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO app_user;")
+                  await conn.execute("""
+                      INSERT INTO tenants (id, name, slug, business_mode, created_at, updated_at, is_active)
+                      VALUES
+                          ('tenant_a_rls', 'RLS Test Tenant A', 'tenant-a-rls', 'hybrid', NOW(), NOW(), true),
+                          ('tenant_b_rls', 'RLS Test Tenant B', 'tenant-b-rls', 'hybrid', NOW(), NOW(), true)
+                      ON CONFLICT (id) DO NOTHING;
+                  """)
+                  role = await conn.fetchrow("SELECT rolname, rolsuper, rolbypassrls FROM pg_roles WHERE rolname = 'app_user'")
+                  rls = await conn.fetchrow("SELECT relname, relrowsecurity, relforcerowsecurity FROM pg_class WHERE relname = 'customers'")
+                  print("RLS role:", dict(role))
+                  print("Customers RLS:", dict(rls))
+              finally:
+                  await conn.close()
+          asyncio.run(setup_rls_user())
+          PY
+
       - name: Run pytest with 74% coverage gate
         working-directory: backend
         env:
           ENVIRONMENT: test
           SECRET_KEY: ci-test-secret-key-not-for-production
-          POSTGRES_TEST_URL: postgresql+asyncpg://banking-ai-platform:banking_ai_ci_password@localhost:5432/banking_ai_test
+          POSTGRES_TEST_URL: postgresql+asyncpg://app_user:app_user_ci_password@localhost:5432/banking_ai_test
         run: |
-          python -m pytest -q --cov=app --cov-report=term-missing --cov-fail-under=74
+          python -m pytest -q -rs --cov=app --cov-report=term-missing --cov-fail-under=74
+          python -m pytest tests/test_rls_postgres_integration.py -v -rs
+      - name: Run required AI agent evaluation suite
+        working-directory: backend
+        env:
+          ENVIRONMENT: test
+          SECRET_KEY: ci-test-secret-key-not-for-production
+        run: |
+          python -m pytest tests/evals/ -v
 
   frontend-checks:
     name: Frontend Lint, Typecheck, Test & Build

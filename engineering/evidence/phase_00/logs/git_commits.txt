@@ -1,0 +1,28 @@
+commit 0c076c42b4d5266fea310964ef0e6b0e3ad56b01
+Author: Verdent Agent <agent@verdent.local>
+Date:   Tue Dec 1 21:04:46 2026 +0200
+
+    docs(arch): add target reference agent design
+    
+    Co-Authored-By: Claude Haiku 5.5 <noreply@anthropic.com>
+    
+    Claude-Session: https://claude.ai/code/session_018SrHhkHgJ5tLisyD9Pm723
+
+ docs/architecture/reference-design.md | 27 +++++++++++++++++++++++++++
+ 1 file changed, 27 insertions(+)
+
+---
+
+commit d9bd743325d1bd2eee1831170e37fae0531b505f
+Author: Verdent Agent <agent@verdent.local>
+Date:   Tue Dec 1 21:05:21 2026 +0200
+
+    docs(arch): document Phase 0 current-state flow and baseline evidence
+    
+    Co-Authored-By: Claude Haiku 5.5 <noreply@anthropic.com>
+    
+    Claude-Session: https://claude.ai/code/session_018SrHhkHgJ5tLisyD9Pm723
+
+ docs/architecture/current-state.md       | 45 +++++++++++++++++++++++++
+ docs/conversion/agent-design-evidence.md | 58 ++++++++++++++++++++++++++++++++
+ 2 files changed, 103 insertions(+)

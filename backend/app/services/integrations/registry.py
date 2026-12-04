@@ -1,24 +1,25 @@
-from typing import Dict, Any, Optional
+from typing import Any, ClassVar
+
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.config import Settings, settings
 from app.core.auth import AuthenticatedUser
+from app.core.config import Settings, settings
 from app.services.banking.service import BankingService, ValidationRuleError
 from app.services.integrations.protocol import (
-    MobileMoneyProvider,
     AgentNetworkProvider,
-    StubMobileMoneyProvider,
+    MobileMoneyProvider,
     StubAgentNetworkProvider,
+    StubMobileMoneyProvider,
 )
 
 
 class IntegrationRegistry:
     """Registry for bank-selectable integration providers (all disabled by default)."""
 
-    MOBILE_MONEY_PROVIDERS: Dict[str, type] = {
+    MOBILE_MONEY_PROVIDERS: ClassVar[dict[str, type]] = {
         "stub": StubMobileMoneyProvider,
     }
-    AGENT_NETWORK_PROVIDERS: Dict[str, type] = {
+    AGENT_NETWORK_PROVIDERS: ClassVar[dict[str, type]] = {
         "stub": StubAgentNetworkProvider,
     }
 
@@ -30,14 +31,14 @@ class IntegrationRegistry:
             raise ValueError(f"Unknown AGENT_NETWORK_PROVIDER: '{cfg.AGENT_NETWORK_PROVIDER}'")
 
     @classmethod
-    def get_mobile_money_provider(cls, cfg: Settings = settings) -> Optional[MobileMoneyProvider]:
+    def get_mobile_money_provider(cls, cfg: Settings = settings) -> MobileMoneyProvider | None:
         if not cfg.ENABLE_MOBILE_MONEY_INTEGRATION or not cfg.MOBILE_MONEY_PROVIDER:
             return None
         cls.validate_startup_config(cfg)
         return cls.MOBILE_MONEY_PROVIDERS[cfg.MOBILE_MONEY_PROVIDER]()
 
     @classmethod
-    def get_agent_network_provider(cls, cfg: Settings = settings) -> Optional[AgentNetworkProvider]:
+    def get_agent_network_provider(cls, cfg: Settings = settings) -> AgentNetworkProvider | None:
         if not cfg.ENABLE_AGENT_NETWORK_INTEGRATION or not cfg.AGENT_NETWORK_PROVIDER:
             return None
         cls.validate_startup_config(cfg)
@@ -53,7 +54,7 @@ class IntegrationRegistry:
         amount_minor: int,
         currency: str,
         cfg: Settings = settings,
-    ) -> Dict[str, Any]:
+    ) -> dict[str, Any]:
         provider = cls.get_mobile_money_provider(cfg)
         if provider is None:
             await BankingService.record_audit(
@@ -88,7 +89,7 @@ class IntegrationRegistry:
         amount_minor: int,
         currency: str,
         cfg: Settings = settings,
-    ) -> Dict[str, Any]:
+    ) -> dict[str, Any]:
         provider = cls.get_agent_network_provider(cfg)
         if provider is None:
             await BankingService.record_audit(

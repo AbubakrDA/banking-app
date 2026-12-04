@@ -1,7 +1,9 @@
-from typing import Optional, Dict, Any
-from sqlalchemy import String, JSON
+from typing import Any, Optional
+
+from sqlalchemy import JSON, String
 from sqlalchemy.orm import Mapped, mapped_column, relationship
-from app.models.base import TimeStampedModel, TenantScopedModel
+
+from app.models.base import TenantScopedModel, TimeStampedModel
 
 
 class Tenant(TimeStampedModel):
@@ -30,14 +32,27 @@ class Tenant(TimeStampedModel):
         super().__init__(**kwargs)
 
 
+DEPLOYMENT_MODES = frozenset({"docker", "native", "cloud"})
+
+
 class OrganizationSettings(TenantScopedModel):
     __tablename__ = "organization_settings"
 
     company_name: Mapped[str] = mapped_column(String(255), nullable=False)
-    support_email: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
-    support_phone: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
-    primary_domain: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
-    logo_url: Mapped[Optional[str]] = mapped_column(String(512), nullable=True)
-    custom_fields: Mapped[Optional[Dict[str, Any]]] = mapped_column(JSON, default=dict)
+    support_email: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    support_phone: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    primary_domain: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    logo_url: Mapped[str | None] = mapped_column(String(512), nullable=True)
+    deployment_mode: Mapped[str] = mapped_column(
+        String(16),
+        default="native",
+        nullable=False,
+        comment="docker | native | cloud",
+    )
+    custom_fields: Mapped[dict[str, Any] | None] = mapped_column(JSON, default=dict)
 
     tenant: Mapped["Tenant"] = relationship("Tenant", back_populates="settings")
+
+    def __init__(self, **kwargs: Any) -> None:
+        kwargs.setdefault("deployment_mode", "native")
+        super().__init__(**kwargs)

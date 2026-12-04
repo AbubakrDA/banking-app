@@ -1,7 +1,8 @@
-from datetime import datetime, timezone
-from typing import Optional, List
-from sqlalchemy import String, BigInteger, Integer, Boolean, Text, DateTime, JSON, ForeignKey
+from datetime import UTC, datetime
+
+from sqlalchemy import JSON, BigInteger, Boolean, DateTime, ForeignKey, Integer, String, Text
 from sqlalchemy.orm import Mapped, mapped_column
+
 from app.models.base import TenantScopedModel
 
 
@@ -30,8 +31,8 @@ class BankTransaction(TenantScopedModel):
     amount_minor: Mapped[int] = mapped_column(BigInteger, nullable=False)
     currency: Mapped[str] = mapped_column(String(3), default="USD", nullable=False)
     description: Mapped[str] = mapped_column(String(255), nullable=False)
-    counterparty_masked: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
-    occurred_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), nullable=False)
+    counterparty_masked: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    occurred_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(UTC), nullable=False)
 
 
 class BankTransfer(TenantScopedModel):
@@ -45,12 +46,12 @@ class BankTransfer(TenantScopedModel):
     requested_by_user_id: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
     amount_minor: Mapped[int] = mapped_column(BigInteger, nullable=False)
     currency: Mapped[str] = mapped_column(String(3), default="USD", nullable=False)
-    reference: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
+    reference: Mapped[str | None] = mapped_column(String(255), nullable=True)
     status: Mapped[str] = mapped_column(String(32), default="pending_approval", nullable=False)
     risk_score: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
-    approved_by_user_id: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
-    rejection_reason: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
-    idempotency_key: Mapped[Optional[str]] = mapped_column(String(128), nullable=True, index=True)
+    approved_by_user_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    rejection_reason: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    idempotency_key: Mapped[str | None] = mapped_column(String(128), nullable=True, index=True)
     is_cross_border: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
 
 
@@ -72,8 +73,8 @@ class RiskAlert(TenantScopedModel):
     __tablename__ = "risk_alerts"
 
     customer_id: Mapped[str] = mapped_column(String(36), nullable=False, index=True)
-    account_id: Mapped[Optional[str]] = mapped_column(String(36), nullable=True)
-    transfer_id: Mapped[Optional[str]] = mapped_column(String(36), nullable=True)
+    account_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    transfer_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
     severity: Mapped[str] = mapped_column(String(16), default="medium", nullable=False)
     risk_score: Mapped[int] = mapped_column(Integer, default=50, nullable=False)
     summary: Mapped[str] = mapped_column(String(512), nullable=False)
@@ -87,11 +88,11 @@ class PolicyDocument(TenantScopedModel):
 
     title: Mapped[str] = mapped_column(String(255), nullable=False)
     filename: Mapped[str] = mapped_column(String(255), nullable=False)
-    storage_key: Mapped[Optional[str]] = mapped_column(String(512), nullable=True)
+    storage_key: Mapped[str | None] = mapped_column(String(512), nullable=True)
     status: Mapped[str] = mapped_column(String(32), default="pending", nullable=False, index=True)  # pending | approved | rejected
     uploaded_by_user_id: Mapped[str] = mapped_column(String(64), nullable=False)
-    reviewed_by_user_id: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
-    review_reason: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
+    reviewed_by_user_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    review_reason: Mapped[str | None] = mapped_column(String(255), nullable=True)
     page_count: Mapped[int] = mapped_column(Integer, default=1, nullable=False)
 
 
@@ -104,4 +105,4 @@ class PolicyChunk(TenantScopedModel):
     page_number: Mapped[int] = mapped_column(Integer, default=1, nullable=False)
     chunk_index: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     content: Mapped[str] = mapped_column(Text, nullable=False)
-    embedding: Mapped[Optional[List[float]]] = mapped_column(JSON, nullable=True)
+    embedding: Mapped[list[float] | None] = mapped_column(JSON, nullable=True)
